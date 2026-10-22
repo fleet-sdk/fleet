@@ -23,62 +23,56 @@ export function ensureBigInt(number: NumberLike): bigint {
 
 type ParsingOptions = {
   /**
-   * Number of decimals.
+   * Number of decimals. If undefined, all decimal places are kept.
    */
   decimals?: number;
 
   /**
-   * Thousand mark char.
-   * Default: `.`
+   * Decimal mark char.
+   * Default: either `.` or `,`
    */
   decimalMark?: string;
 };
+
+const DIGITS_PATTERN = /^\d*$/;
+const DEFAULT_DECIMAL_MARKS = /[.,]/;
 
 /**
  * Parse a decimal string into a bigint with options
  * @param input
  * @param options
+ * Decimal places beyond `options.decimals` are truncated; if `options.decimals`
+ * is undefined, all decimal places are kept. Empty or blank strings return `0n`.
+ * @throws if `input` is not a valid decimal number.
  *
  * @example
  * undecimalize("129.8379183", { decimals: 9 }) // 129837918300n
  * undecimalize("1", { decimals: 2 }) // 100n
  * undecimalize("1", 2) // 100n
+ * undecimalize("1,5", 2) // 150n
+ * undecimalize("1.239", 2) // 123n
+ * undecimalize("1.239") // 1239n
  */
 export function undecimalize(input: string, options?: ParsingOptions | number): bigint {
-  if (!input) return _0n;
+  const value = input?.trim();
+  if (!value) return _0n;
 
-  options = typeof options === "number" ? { decimals: options } : options;
-  if (isUndefined(options)) {
-    options = {};
-  }
+  const opt = typeof options === "number" ? { decimals: options } : options;
+  const decimals = opt?.decimals;
+  const fragments = value.split(opt?.decimalMark || DEFAULT_DECIMAL_MARKS);
+  if (fragments.length > 2) throw new Error("Invalid numeric string.");
 
-  options.decimals = options.decimals || 0;
-  options.decimalMark = options.decimalMark || ".";
+  let [integer, decimal = ""] = fragments;
+  const negative = integer.startsWith("-");
+  if (negative) integer = integer.slice(1);
 
-  const fragments = input.split(options.decimalMark);
-  if (fragments.length > 2) {
+  if ((!integer && !decimal) || !DIGITS_PATTERN.test(integer) || !DIGITS_PATTERN.test(decimal)) {
     throw new Error("Invalid numeric string.");
   }
 
-  let [integer, decimal] = fragments;
-  integer = removeLeadingZeros(integer);
-  const negative = integer.startsWith("-") ? "-" : "";
-
-  if (!decimal) {
-    decimal = "0".repeat(options.decimals);
-  } else if (decimal.length < options.decimals) {
-    decimal = decimal.padEnd(options.decimals, "0");
-  }
-
-  return BigInt(negative + _stripNonDigits(integer + decimal));
-}
-
-/**
- * Strip all non-digits from a string
- * @param value
- */
-function _stripNonDigits(value: string): string {
-  return value.replace(/\D/g, "");
+  if (decimals !== undefined) decimal = decimal.slice(0, decimals).padEnd(decimals, "0");
+  const result = BigInt((integer || "0") + decimal);
+  return negative ? -result : result;
 }
 
 type FormattingOptions = {
@@ -166,14 +160,6 @@ function stripTrailingZeros(value: string): string {
   }
 
   return value.replace(/\.?0+$/, "");
-}
-
-function removeLeadingZeros(value: string): string {
-  if (!value.startsWith("0")) {
-    return value;
-  }
-
-  return value.replace(/^0+\.?/, "");
 }
 
 /**

@@ -96,9 +96,11 @@ describe("undecimalize()", () => {
     expect(undecimalize("1.23", 2)).toBe(123n);
     expect(undecimalize("123", { decimals: 2 })).toBe(12300n);
     expect(undecimalize("123", 2)).toBe(12300n);
-    expect(undecimalize("1.233", { decimals: 2 })).toBe(1233n);
-    expect(undecimalize("1.233", 2)).toBe(1233n);
-    expect(undecimalize("1.23")).toBe(123n);
+    expect(undecimalize("1.230", 2)).toBe(123n);
+    expect(undecimalize(" 1.5 ", 2)).toBe(150n);
+    expect(undecimalize(".5", 2)).toBe(50n);
+    expect(undecimalize("5.", 2)).toBe(500n);
+    expect(undecimalize("007.5", 2)).toBe(750n);
     expect(undecimalize("1")).toBe(1n);
     expect(undecimalize("1", { decimals: 0 })).toBe(1n);
     expect(undecimalize("1", 0)).toBe(1n);
@@ -107,13 +109,47 @@ describe("undecimalize()", () => {
 
     expect(undecimalize("-129.8379183", { decimals: 9 })).toBe(-129837918300n);
     expect(undecimalize("-129.8379183", 9)).toBe(-129837918300n);
-    expect(undecimalize("-129.8379183")).toBe(-1298379183n);
+    expect(undecimalize("-0.5", 1)).toBe(-5n);
+  });
+
+  it("Should accept a comma as decimal mark by default", () => {
+    expect(undecimalize("1,5", 9)).toBe(1500000000n);
+    expect(undecimalize("0,0011", 9)).toBe(1100000n);
+    expect(undecimalize("-1,5", 1)).toBe(-15n);
   });
 
   it("Should throw if used with wrong number format", () => {
-    expect(() => {
-      undecimalize("12.23.1");
-    }).toThrow();
+    expect(() => undecimalize("12.23.1")).toThrow("Invalid numeric string.");
+    expect(() => undecimalize("1,000.5", 9)).toThrow("Invalid numeric string.");
+    expect(() => undecimalize("abc", 9)).toThrow("Invalid numeric string.");
+    expect(() => undecimalize("1e3", 9)).toThrow("Invalid numeric string.");
+    expect(() => undecimalize("+1", 9)).toThrow("Invalid numeric string.");
+    expect(() => undecimalize("1 000", 9)).toThrow("Invalid numeric string.");
+    expect(() => undecimalize("--1", 9)).toThrow("Invalid numeric string.");
+    expect(() => undecimalize("-", 9)).toThrow("Invalid numeric string.");
+    expect(() => undecimalize(".", 9)).toThrow("Invalid numeric string.");
+    expect(() => undecimalize("1.5", { decimals: 2, decimalMark: "," })).toThrow(
+      "Invalid numeric string."
+    );
+  });
+
+  it("Should truncate decimal places beyond the allowed ones", () => {
+    expect(undecimalize("1.0000000001", 9)).toBe(1000000000n);
+    expect(undecimalize("1.239", 2)).toBe(123n);
+    expect(undecimalize("1.23", 0)).toBe(1n);
+    expect(undecimalize("-129.8379183", 0)).toBe(-129n);
+  });
+
+  it("Should keep all decimal places if decimals is undefined", () => {
+    expect(undecimalize("1.23")).toBe(123n);
+    expect(undecimalize("-129.8379183")).toBe(-1298379183n);
+    expect(undecimalize("1,5", { decimalMark: "," })).toBe(15n);
+  });
+
+  it("Should not mutate the options object", () => {
+    const options = {};
+    undecimalize("1", options);
+    expect(options).toEqual({});
   });
 });
 
