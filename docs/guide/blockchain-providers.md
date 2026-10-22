@@ -1,0 +1,144 @@
+---
+typecheck: cumulative
+---
+
+# Reading the Blockchain
+
+Outside a browser wallet, your code needs another way to find boxes, read transactions, check the current height, and submit signed transactions. `@fleet-sdk/blockchain-providers` does this through [ergo-graphql](https://github.com/nautls/ergo-graphql), an indexer with a GraphQL API.
+
+**Assumed knowledge:** [Building Transactions](/transaction-building) and `async` iteration.
+
+::: code-group
+
+```bash [npm]
+npm install @fleet-sdk/blockchain-providers
+```
+
+```bash [pnpm]
+pnpm add @fleet-sdk/blockchain-providers
+```
+
+```bash [yarn]
+yarn add @fleet-sdk/blockchain-providers
+```
+
+```bash [bun]
+bun add @fleet-sdk/blockchain-providers
+```
+
+:::
+
+## Connecting to a Server
+
+Create an `ErgoGraphQLProvider` with the server's URL:
+
+```ts
+import { ErgoGraphQLProvider } from "@fleet-sdk/blockchain-providers";
+
+const provider = new ErgoGraphQLProvider("https://gql.ergoplatform.com/");
+```
+
+The examples use a public community server. For production, run your own [ergo-graphql](https://github.com/nautls/ergo-graphql) instance or use one you trust: the provider decides which boxes and transactions your application sees.
+
+To add retries and fallback servers, pass options instead of a URL:
+
+```ts
+const resilientProvider = new ErgoGraphQLProvider({
+  url: "https://gql.ergoplatform.com/",
+  retry: { attempts: 3, delay: 500, fallbacks: ["https://graphql.erg.zelcore.io/"] }
+});
+```
+
+Failed requests with retryable HTTP statuses (such as 429 or 503) are retried with exponentially growing delays, rotating through the fallback URLs.
+
+## Finding Unspent Boxes
+
+`getBoxes()` returns unspent boxes matching a `where` clause, sorted by creation height:
+
+```ts
+const boxes = await provider.getBoxes({
+  where: { address: "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW" }
+});
+```
+
+You can filter by `address`, `ergoTree`, `boxId`, `tokenId`, or `templateHash` (all boxes of one contract type), and at least one is required. The GraphQL provider also accepts `addresses` and `ergoTrees` arrays, and combines several filters with AND:
+
+```ts
+const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
+
+const sigUsdBoxes = await provider.getBoxes({
+  where: { address: "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW", tokenId: SIGUSD }
+});
+```
+
+Each box has a `confirmed` flag. By default the provider includes boxes that are still in the mempool and leaves out confirmed boxes that a mempool transaction is already spending, so you see the state your next transaction will be built on. Set `from: "blockchain"` to read only confirmed state, or `from: "mempool"` for only unconfirmed boxes.
+
+Boxes come back with `bigint` amounts and can be passed straight to `TransactionBuilder.from()`.
+
+### Streaming Large Results
+
+`getBoxes()` loads every page before returning. For addresses with thousands of boxes, process them page by page with `streamBoxes()`:
+
+```ts
+for await (const page of provider.streamBoxes({ where: { tokenId: SIGUSD } })) {
+  console.log(`Received ${page.length} boxes`);
+}
+```
+
+## Reading the Current Height
+
+`getHeaders()` returns the most recent block headers, newest first:
+
+```ts
+const [tip] = await provider.getHeaders({ take: 1 });
+const currentHeight = tip.height;
+```
+
+## Reading Transactions
+
+`getConfirmedTransactions()` and `getUnconfirmedTransactions()` return transactions involving an address, an ErgoTree, or a specific transaction ID. Confirmed transactions can also be filtered by `headerId` and `minHeight`:
+
+```ts
+const history = await provider.getConfirmedTransactions({
+  where: { address: "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW", minHeight: 1_890_000 }
+});
+
+const pending = await provider.getUnconfirmedTransactions({
+  where: { address: "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW" }
+});
+```
+
+Both have streaming counterparts, `streamConfirmedTransactions()` and `streamUnconfirmedTransactions()`.
+
+## Submitting a Signed Transaction
+
+`submitTransaction()` sends a signed transaction to the network. `checkTransaction()` runs the same validation without broadcasting:
+
+```ts
+import type { SignedTransaction } from "@fleet-sdk/common";
+
+declare const signed: SignedTransaction; // from Prover.signTransaction() or a wallet
+
+const check = await provider.checkTransaction(signed);
+if (!check.success) throw new Error(`Rejected: ${check.message}`);
+
+const result = await provider.submitTransaction(signed);
+if (result.success) console.log(`Submitted ${result.transactionId}`);
+```
+
+Both resolve with a result object instead of throwing when the node rejects the transaction, so check `success`.
+
+## Using Your Own Number Type
+
+Amounts are `bigint` by default. To get another type, for example strings for JSON APIs or a decimal library, set a mapper. It receives each amount as a string:
+
+```ts
+const stringProvider = provider.setBigIntMapper((value) => value);
+const stringBoxes = await stringProvider.getBoxes({ where: { tokenId: SIGUSD } }); // amounts are strings
+```
+
+## Next Steps
+
+- [Testing Contracts](/guide/testing-contracts): test transaction logic without any server.
+- [Sign on a Server](/cookbook/server-side-signing): fetch, build, sign, and submit.
+- [`@fleet-sdk/blockchain-providers` reference](/api/blockchain-providers).

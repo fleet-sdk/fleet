@@ -1,0 +1,77 @@
+# Handling Errors
+
+Transactions fail for ordinary reasons: the user doesn't have enough funds, declines to sign, or someone else spends a box first. This page lists the errors Fleet throws, how to tell them apart, and what to tell the user.
+
+**Assumed knowledge:** [Building Transactions](/transaction-building).
+
+## Telling Errors Apart
+
+Identify Fleet errors with `instanceof`, not by `name` or `message`. The error classes in `@fleet-sdk/core` extend `Error` directly, so their `name` is `"Error"`, and messages may change between versions:
+
+```ts
+import { InsufficientInputs, NotAllowedTokenBurning, OutputBuilder, TransactionBuilder } from "@fleet-sdk/core";
+
+try {
+  new TransactionBuilder(height)
+    .from(inputs)
+    .to(new OutputBuilder(5_000_000_000n, "9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783j"))
+    .sendChangeTo(changeAddress)
+    .payMinFee()
+    .build();
+} catch (error) {
+  if (error instanceof InsufficientInputs) {
+    console.log("Not enough funds:", error.unreached);
+  } else if (error instanceof NotAllowedTokenBurning) {
+    console.log("This transaction would destroy tokens");
+  } else {
+    throw error; // a bug, not a user problem
+  }
+}
+```
+
+Errors from `@fleet-sdk/common` (`FleetError`, `NotSupportedError`, `BlockchainProviderError`) do set `name` to their class name.
+
+## Errors from Building a Transaction
+
+| Error | Cause | What to tell the user |
+| --- | --- | --- |
+| `InsufficientInputs` | The inputs can't cover the outputs, fee, burns, and change. `unreached` holds the missing `nanoErgs` and `tokens`. | "You need X more ERG" or "You need X more of token Y". |
+| `NotAllowedTokenBurning` | Tokens would be destroyed without `burnTokens()` or permission. | Usually a bug: a missing `sendChangeTo()`, or outputs built by hand. |
+| `MalformedTransaction` | ERG would be burned (often a missing `sendChangeTo()`), or more than one token is being minted. | A bug in your code. |
+| `InvalidInput` | An input's `boxId` doesn't match its contents. | The box data is corrupted or forged; fetch it again. |
+| `DuplicateInputError` | The same box was added twice. | A bug in your code. |
+| `DuplicateInputSelectionError` | A custom selection strategy returned the same box twice. | A bug in the strategy. |
+| `InvalidRegistersPacking` | A register is set with a gap below it, such as `R6` without `R5`. | A bug in your code. |
+| `MaxTokensOverflow` | An output has more than 100 distinct tokens. | Split the tokens across outputs. |
+| `UndefinedCreationHeight` | An output was built without a creation height. | A bug in your code. |
+| `InvalidAddress` | An address failed checksum validation. | "Check the address and try again." |
+
+The minting checks in `build()` also throw a `NonStandardizedMinting` error when a freshly minted token appears in more than one output. That class isn't exported, so match it as the remaining case after the checks above.
+
+## Turning a Shortfall into a Message
+
+`unreached` holds the missing amounts in base units: nanoERG for ERG, and base units for each token:
+
+```ts
+function describeShortfall(error: InsufficientInputs): string {
+  const parts: string[] = [];
+  if (error.unreached.nanoErgs) parts.push(`${error.unreached.nanoErgs} nanoERG`);
+  for (const token of error.unreached.tokens ?? []) parts.push(`${token.amount} of ${token.tokenId}`);
+  return `You need ${parts.join(" and ")} more to make this transaction.`;
+}
+```
+
+## Errors from Wallets and Providers
+
+Browser wallets reject `sign_tx()` when the user declines, and `submit_tx()` when the node refuses the transaction. Their error shapes vary between wallets, so treat any rejection from `sign_tx()` as "not signed" and show a neutral message.
+
+`ErgoGraphQLProvider.submitTransaction()` and `checkTransaction()` don't throw for rejected transactions; they resolve with `{ success: false, message }`. Network failures and GraphQL errors from other methods throw `BlockchainProviderError` or a fetch error. Retry those, not rejected transactions.
+
+## Double Spends
+
+If someone else spends a box between building and submitting, the node rejects the transaction. This is common with shared contract boxes and with concurrent back-end jobs. Fetch boxes immediately before building, rebuild and ask for a new signature on rejection, and run back-end jobs that share a wallet one at a time.
+
+## Next Steps
+
+- [Testing](/best-practices/testing): catch these errors before users do.
+- [Errors reference](/api/core/errors).

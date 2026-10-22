@@ -7,7 +7,9 @@
       "**/node_modules/*",
       "./packages/_test-vectors/mockedGraphQLBoxResponses.json",
       "./packages/_test-vectors/mockedGraphQLTxResponse.json",
-      "**/package.json"
+      "**/package.json",
+      "./docs/.vitepress/cache/*",
+      "./docs/.vitepress/.examples/*"
     ]
   },
   "organizeImports": {

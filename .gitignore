@@ -9,3 +9,6 @@ yarn.lock
 .DS_Store
 .npmrc
 dist
+docs/.vitepress/cache
+docs/.vitepress/dist
+docs/.vitepress/.examples

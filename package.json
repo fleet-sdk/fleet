@@ -20,6 +20,10 @@
     "cov:check": "vitest run --coverage",
     "cov:open": "vitest run --coverage ; open-cli coverage/index.html",
     "bench": "vitest bench",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "docs:check": "node docs/.vitepress/scripts/check.mjs",
     "snapshot:version": "changeset version --snapshot snapshot",
     "snapshot:publish": "pnpm clear && pnpm -r build && changeset publish --no-git-tag --tag snapshot"
   },
@@ -41,6 +45,7 @@
     "type-fest": "^4.41.0",
     "typescript": "^5.9.3",
     "vite-tsconfig-paths": "^5.1.4",
+    "vitepress": "2.0.0-alpha.20",
     "vitest": "^4.0.18"
   },
   "engines": {

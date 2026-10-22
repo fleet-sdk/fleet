@@ -1,0 +1,341 @@
+# @fleet-sdk/serializer
+
+Sigma types and constants, and Ergo's binary serialization for boxes and transactions. Guides: [Storing Data in Registers](/guide/registers), [Serializing Sigma Data](/guide/serialization)
+
+```bash
+npm install @fleet-sdk/serializer
+```
+
+## Constants
+
+### SConstant
+
+A typed Sigma value. Create instances with the [type constructors](#type-constructors) rather than this constructor.
+
+```ts
+class SConstant<D = unknown, T extends SType = SType> {
+  constructor(type: T, data: D);
+  static from<D, T extends SType = SType>(bytes: ByteInput | SigmaByteReader): SConstant<D, T>;
+  readonly type: T;
+  readonly data: D;
+  readonly bytes: Uint8Array;
+  serialize(): Uint8Array;
+  toHex(): string;
+  toBytes(): Uint8Array; // deprecated: use serialize()
+}
+```
+
+- `SConstant.from()` throws for empty or malformed input; use [`decode()`](#decode) when the input may be invalid.
+- `bytes` returns cached bytes for constants read with `from()`, otherwise serializes.
+
+### decode()
+
+Decodes a serialized constant, returning `undefined` for missing or malformed input.
+
+```ts
+function decode<D = unknown, T extends SType = SType>(value?: ByteInput): SConstant<D, T> | undefined
+```
+
+The type parameters aren't checked at runtime; check `type` for data you didn't create.
+
+**Example**
+
+```ts
+import { decode } from "@fleet-sdk/serializer";
+
+const constant = decode<bigint>("0580bcc1960b");
+constant?.type.toString(); // "SLong"
+constant?.data; // 1500000000n
+```
+
+### stypeof()
+
+Reads only the type of a serialized constant. Returns `undefined` for missing or malformed input.
+
+```ts
+function stypeof(value?: ByteInput): SType | undefined
+```
+
+### parse()
+
+**Deprecated.** Use [`decode()`](#decode). Returns the data only; in `"strict"` mode (default) throws on invalid input, in `"safe"` mode returns `undefined`.
+
+```ts
+function parse<T>(constant: ByteInput, mode?: "strict"): T
+function parse<T>(constant: ByteInput | undefined, mode: "safe"): T | undefined
+```
+
+## Type Constructors
+
+Each constructor called with a value returns an `SConstant`; called without one, it returns the type (and for `SColl` and `SPair`, a type constructor). Constructors also work with `instanceof` against types: `stypeof(hex) instanceof SLong`.
+
+| Constructor | ErgoScript type | Accepts | Decoded `data` |
+| --- | --- | --- | --- |
+| `SBool(value)` | `Boolean` | `boolean` | `boolean` |
+| `SByte(value)` | `Byte` | `number` | `number` |
+| `SShort(value)` | `Short` | `number` | `number` |
+| `SInt(value)` | `Int` | `number` | `number` |
+| `SLong(value)` | `Long` | `bigint \| string` | `bigint` |
+| `SBigInt(value)` | `BigInt` | `bigint \| string` | `bigint` |
+| `SGroupElement(value)` | `GroupElement` | `Uint8Array \| string` (33-byte point) | `Uint8Array` |
+| `SSigmaProp(value)` | `SigmaProp` | `SConstant` of `SGroupElement` | `Uint8Array` |
+| `SUnit()` | `Unit` | nothing | `undefined` |
+| `SColl(type, elements)` | `Coll[T]` | array of `T`; for `SByte`, also `Uint8Array` or hex | array, or `Uint8Array` for bytes |
+| `SPair(left, right)` | `(A, B)` | two constants, or two type constructors | `[A, B]` |
+| `SBox(value)` | `Box` | a `Box` | `Box<bigint>` |
+| `SAvlTree(value)` | `AvlTree` | `AvlTreeData` | `AvlTreeData` |
+
+### SBool
+
+See the table above.
+
+### SByte
+
+See the table above.
+
+### SShort
+
+See the table above.
+
+### SInt
+
+See the table above.
+
+### SLong
+
+See the table above.
+
+### SBigInt
+
+See the table above. 256-bit signed integers.
+
+### SGroupElement
+
+See the table above.
+
+### SSigmaProp
+
+See the table above. Only `proveDlog` propositions (a single group element) are supported.
+
+### SUnit
+
+See the table above.
+
+### SColl
+
+`SColl(SInt, [1, 2, 3])` creates `Coll[Int]`. `SColl(SInt)` without elements is a type constructor for nesting: `SColl(SColl(SByte), [bytesA, bytesB])`.
+
+### SPair
+
+`SPair(SInt(1), SLong(2n))` creates `(Int, Long)`. `SPair(SInt, SLong)` is a type constructor: `SColl(SPair(SInt, SLong), [[1, 2n]])`.
+
+### SBox
+
+Serializes a full box, for contracts that read boxes from registers.
+
+### SAvlTree
+
+Serializes AVL+ tree metadata (`digest`, `keyLength`, `valueLengthOpt`, and insert/update/remove flags).
+
+**Example**
+
+```ts
+import { SByte, SColl, SInt, SLong, SPair } from "@fleet-sdk/serializer";
+
+SInt(42).toHex(); // "0454"
+SColl(SByte, "deadbeef").toHex(); // "0e04deadbeef"
+SColl(SPair(SInt, SLong), [[1, 2n]]).type.toString(); // "SColl[(SInt, SLong)]"
+```
+
+## Type Classes
+
+The classes behind the constructors. You rarely construct them directly, but they appear in `SConstant.type` and are useful for `instanceof` checks.
+
+| Class | Code | `toString()` |
+| --- | --- | --- |
+| `SType` | | Abstract base. Members: `code`, `embeddable`, `coerce(data)`, `toString()`. |
+| `SMonomorphicType` | | Abstract base for non-generic types. |
+| `SPrimitiveType` | | Abstract base for embeddable primitives. |
+| `SGenericType` | | Abstract base for `SCollType` and `STupleType`; exposes `elementsType`. |
+| `SBoolType` | `0x01` | `SBool` |
+| `SByteType` | `0x02` | `SByte` |
+| `SShortType` | `0x03` | `SShort` |
+| `SIntType` | `0x04` | `SInt` |
+| `SLongType` | `0x05` | `SLong` |
+| `SBigIntType` | `0x06` | `SBigInt` |
+| `SGroupElementType` | `0x07` | `SGroupElement` |
+| `SSigmaPropType` | `0x08` | `SSigmaProp` |
+| `SUnitType` | `0x62` | `SUnit` |
+| `SBoxType` | `0x63` | `SBox` |
+| `SAvlTreeType` | `0x64` | `SAvlTree` |
+| `SCollType` | | `SColl[T]`; `elementsType` is the element type |
+| `STupleType` | | `(A, B, …)`; `elementsType` is an array of types |
+
+### isColl()
+
+Narrows a type to `SCollType`.
+
+```ts
+function isColl(type: SType): type is SCollType
+```
+
+### isTuple()
+
+Narrows a type to `STupleType`.
+
+```ts
+function isTuple(type: SType): type is STupleType
+```
+
+## Box and Transaction Serialization
+
+### serializeBox()
+
+Serializes a box or box candidate. The Blake2b-256 hash of a full box's bytes is its ID.
+
+```ts
+function serializeBox(
+  box: Box<Amount> | BoxCandidate<Amount>,
+  writer?: SigmaByteWriter,
+  distinctTokenIds?: string[]
+): SigmaByteWriter
+```
+
+- **distinctTokenIds**: when serializing inside a transaction, tokens are written as indices into this list.
+
+### deserializeBox()
+
+```ts
+function deserializeBox(input: ByteInput | SigmaByteReader): BoxCandidate<bigint> | Box<bigint>
+```
+
+Computes `boxId` from the bytes read.
+
+### deserializeEmbeddedBox()
+
+Reads a box embedded in a transaction, where tokens are indices into the transaction's token list.
+
+```ts
+function deserializeEmbeddedBox(
+  reader: SigmaByteReader,
+  distinctTokenIds: string[],
+  transactionId: string,
+  index: number
+): Box<bigint>
+```
+
+### estimateBoxSize()
+
+Estimates the serialized size of a box in bytes, as used for the minimum box value.
+
+```ts
+function estimateBoxSize(box: Box<Amount> | BoxCandidate<Amount>, withValue?: Amount): number
+```
+
+- **withValue**: estimate as if the box had this value.
+- **Throws** if `creationHeight` is undefined.
+
+### serializeTransaction()
+
+Serializes a signed or unsigned transaction.
+
+```ts
+function serializeTransaction(transaction: UnsignedTransaction | SignedTransaction): SigmaByteWriter
+```
+
+### deserializeTransaction()
+
+Reads a transaction, computing its ID and output box IDs.
+
+```ts
+function deserializeTransaction<T extends UnsignedTransaction | SignedTransaction>(input: ByteInput): T
+```
+
+### dataSerializer
+
+Low-level serializer for constant data of a given type.
+
+```ts
+const dataSerializer: {
+  serialize(data: unknown, type: SType, writer: SigmaByteWriter): SigmaByteWriter;
+  deserialize(type: SType, reader: SigmaByteReader): unknown;
+};
+```
+
+### typeSerializer
+
+Low-level serializer for type descriptors.
+
+```ts
+const typeSerializer: {
+  serialize(type: SType, writer: SigmaByteWriter): void;
+  deserialize(reader: SigmaByteReader): SType;
+};
+```
+
+## Byte Readers and Writers
+
+### SigmaByteWriter
+
+Writes Ergo's binary encodings into a fixed-size buffer. Methods return the writer.
+
+```ts
+class SigmaByteWriter {
+  constructor(length: number); // maximum size in bytes; writing past it throws
+  // writeI16/I32/I64/I256 throw RangeError for values outside their range
+  readonly length: number; // bytes written so far
+  write(byte: number): SigmaByteWriter;
+  writeBool(value: boolean): SigmaByteWriter;
+  writeBytes(bytes: ArrayLike<number>): SigmaByteWriter;
+  writeHex(bytesHex: string): SigmaByteWriter;
+  writeUInt(value: number): SigmaByteWriter; // VLQ
+  writeBigUInt(value: bigint): SigmaByteWriter; // VLQ
+  writeI16(value: number): SigmaByteWriter; // zig-zag + VLQ
+  writeI32(value: number): SigmaByteWriter; // zig-zag + VLQ
+  writeI64(value: bigint): SigmaByteWriter; // zig-zag + VLQ
+  writeI256(value: bigint): SigmaByteWriter; // length-prefixed two's complement
+  writeBits(bits: ArrayLike<boolean>): SigmaByteWriter;
+  writeOption<T>(value: T | undefined, processor: (writer: SigmaByteWriter) => void): SigmaByteWriter;
+  writeArray<T>(items: T[], serializer: (writer: SigmaByteWriter, item: T) => void): SigmaByteWriter;
+  writeChecksum(length?: number, hashFn?: (bytes: Uint8Array) => Uint8Array): SigmaByteWriter;
+  encode<T>(coder: Coder<Uint8Array, T>): T;
+  toBytes(): Uint8Array;
+}
+```
+
+### SigmaByteReader
+
+Reads Ergo's binary encodings. Each read advances the cursor.
+
+```ts
+class SigmaByteReader {
+  constructor(bytes: ByteInput);
+  readonly bytes: Uint8Array;
+  readonly cursor: number;
+  readonly isEmpty: boolean; // true when all bytes are read
+  readByte(): number;
+  readBytes(length: number): Uint8Array;
+  readBool(): boolean;
+  readBits(length: number): ArrayLike<boolean>;
+  readUInt(): number;
+  readBigUInt(): bigint;
+  readI8(): number;
+  readI16(): number;
+  readI32(): number;
+  readI64(): bigint;
+  readI256(): bigint;
+  readOption<T>(processor: (reader: SigmaByteReader) => T): T | undefined;
+  readRemainingBytes(): Uint8Array;
+  readArray<T>(readFn: (reader: SigmaByteReader, index: number) => T): T[];
+  peek(count: number, offset?: number): Uint8Array;
+  match(bytes: Uint8Array, offset?: number): boolean;
+}
+```
+
+### estimateVLQSize()
+
+The number of bytes an unsigned integer takes in VLQ encoding.
+
+```ts
+function estimateVLQSize(value: number | bigint | string): number
+```
