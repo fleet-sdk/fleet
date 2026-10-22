@@ -18,17 +18,15 @@ Ergo doesn't keep balances. It keeps a set of **unspent boxes**. Each box holds 
 
 A transaction **consumes** whole boxes and **creates** new ones. You can't spend half a box: to pay 1 ERG out of a 5 ERG box, a transaction spends the entire box and creates two new ones, 1 ERG for the recipient and about 4 ERG back to you as **change** (minus the miner's fee).
 
-```text
-          inputs                         outputs
-  ┌──────────────────┐          ┌──────────────────────┐
-  │ Box A   5 ERG    │ ───┬───▶ │ Recipient   1 ERG    │
-  │ owner: you       │    │     ├──────────────────────┤
-  └──────────────────┘    ├───▶ │ Miner fee   0.0011   │
-                          │     ├──────────────────────┤
-                          └───▶ │ Change      3.9989   │
-                                │ owner: you           │
-                                └──────────────────────┘
-```
+<TransactionFlow
+  caption="Paying 1 ERG from a 5 ERG box: the whole box is spent, and the rest comes back as change."
+  :inputs='[{ "title": "Box A", "value": "5 ERG", "note": "owner: you" }]'
+  :outputs='[
+    { "title": "Recipient", "value": "1 ERG" },
+    { "title": "Miner fee", "value": "0.0011 ERG", "tone": "muted" },
+    { "title": "Change", "value": "3.9989 ERG", "note": "owner: you", "tone": "brand" }
+  ]'
+/>
 
 This is the **UTXO** (unspent transaction output) model used by Bitcoin.
 

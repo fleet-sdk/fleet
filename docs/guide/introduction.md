@@ -51,14 +51,9 @@ Fleet is a monorepo of small packages. Most applications start with `@fleet-sdk/
 | [`@fleet-sdk/babel-fees-plugin`](/api/babel-fees-plugin) | Let users pay network fees with tokens instead of ERG |
 | [`@fleet-sdk/ageusd-plugin`](/api/ageusd-plugin) | Mint and redeem SigmaUSD stablecoins and reserve coins |
 
-The dependencies flow in one direction. `common` and `crypto` sit at the bottom, `serializer` builds on them, `core` builds on all three, and everything else builds on `core`:
+The dependencies flow in one direction. `common` sits at the bottom, `crypto` builds on it, `serializer` on both, `core` on all three, and everything else on `core`. `mock-chain` also uses `wallet`:
 
-```text
-common ─┬─ crypto ─┬─ serializer ─┬─ core ─┬─ wallet ──── mock-chain
-        │          │              │        ├─ compiler
-        │          │              │        ├─ blockchain-providers
-        │          │              │        └─ plugins (babel-fees, ageusd)
-```
+<PackageLayers />
 
 Because every package shares the types in `@fleet-sdk/common`, a box returned by a provider, a wallet, or the mock chain can be passed straight to the transaction builder.
 

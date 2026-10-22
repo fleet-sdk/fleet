@@ -126,3 +126,10 @@ Legend: `[kept]` marks slugs preserved from the previous site at `fleet-sdk.gith
 - **Reachability:** every page must be linked from the nav or sidebar in `config.ts` (`[orphan]`).
 - **Next Steps:** guide, Ergo Essentials, cookbook, and best-practices pages end with
   `## Next Steps` (`[next-steps]`).
+
+## Diagrams
+
+- Use the theme components in `docs/.vitepress/theme/components/` instead of ASCII art in ```` ```text ```` blocks:
+  `<TransactionFlow>` (inputs → transaction → outputs; boxes take `title`, `value`, optional `note` and
+  `tone: "brand" | "muted"`) and `<PackageLayers />` (the package dependency layers).
+- Style diagrams only with VitePress theme variables (`--vp-c-*`) so they follow light and dark mode.
