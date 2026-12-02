@@ -411,9 +411,9 @@ describe("Building", () => {
             R6: "0e2085add0fac1bff1be3b5ce325dc6ce47b4eb50456101f371c305cd600a2077129"
           })
       )
-      .configureSelector((selector) =>
-        selector.ensureInclusion((input) => input.boxId === babelBox.boxId)
-      )
+      .configure({
+        selector: (selector) => selector.ensureInclusion((input) => input.boxId === babelBox.boxId)
+      })
       .build()
       .toEIP12Object();
 
@@ -423,6 +423,14 @@ describe("Building", () => {
       expectedFeeBox,
       expectedChangeBox
     ]);
+  });
+
+  it("Should apply a settings-only configuration immediately", () => {
+    const builder = new TransactionBuilder(height);
+    expect(
+      builder.configure({ settings: (settings) => settings.setMaxTokensPerChangeBox(2) })
+    ).toBe(builder);
+    expect(builder.settings.maxTokensPerChangeBox).toBe(2);
   });
 
   it("Should build with only ERG change", () => {
@@ -755,8 +763,10 @@ describe("Building", () => {
     const transaction = new TransactionBuilder(height)
       .from(regularBoxes)
       .sendChangeTo(a1.address)
-      .configureSelector((selector) => selector.ensureInclusion((i) => some(i.assets)))
-      .configure((settings) => settings.setMaxTokensPerChangeBox(tokensPerBox))
+      .configure({
+        selector: (selector) => selector.ensureInclusion((i) => some(i.assets)),
+        settings: (settings) => settings.setMaxTokensPerChangeBox(tokensPerBox)
+      })
       .build();
 
     expect(transaction.inputs).toHaveLength(4);
