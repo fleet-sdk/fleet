@@ -65,12 +65,14 @@ export class AccumulativeSelectionStrategy implements ISelectionStrategy {
     } else {
       for (let i = 0; i < inputs.length && acc < target; i++) {
         if (tokenId) {
+          let matchedAmount = _0n;
           for (const token of inputs[i].assets) {
-            if (token.tokenId !== tokenId) {
-              continue;
+            if (token.tokenId === tokenId) {
+              matchedAmount += token.amount;
             }
-
-            acc += token.amount;
+          }
+          if (matchedAmount > _0n) {
+            acc += matchedAmount;
             selection.push(inputs[i]);
           }
         } else {

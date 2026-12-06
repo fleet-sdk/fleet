@@ -595,6 +595,27 @@ describe("Building", () => {
     expect(candidate.assets).to.deep.equal([{ tokenId: tokenA, amount: 50n }]);
   });
 
+  it("Should reject non-positive minted token amount and filter zero ordinary tokens when minting", () => {
+    const zeroMint = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height).mintToken({
+      amount: 0n,
+      name: "ZeroToken"
+    });
+    expect(() => zeroMint.build(regularBoxes)).toThrow("positive amount");
+    expect(zeroMint.additionalRegisters).toEqual({});
+
+    const negMint = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height).mintToken({
+      amount: -5n,
+      name: "NegToken"
+    });
+    expect(() => negMint.build(regularBoxes)).toThrow("positive amount");
+
+    const posMintWithZeroToken = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height)
+      .addTokens({ tokenId: tokenA, amount: 0n })
+      .mintToken({ amount: 10n, name: "ValidToken" });
+    const candidate = posMintWithZeroToken.build(regularBoxes);
+    expect(candidate.assets).toEqual([{ tokenId: regularBoxes[0].boxId, amount: 10n }]);
+  });
+
   it("Should replace dynamic value estimation by fixed value", () => {
     const output = new OutputBuilder(estimateMinBoxValue(), address, height);
     expect(output.value).toBe(28440n);

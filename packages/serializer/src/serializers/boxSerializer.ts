@@ -50,29 +50,65 @@ function writeTokens(
   tokens: TokenAmount<Amount>[],
   tokenIds?: string[]
 ): void {
+  if (tokens.length > 255) {
+    throw new Error(`Box token count ${tokens.length} exceeds maximum 255.`);
+  }
+
+  writer.write(tokens.length);
   if (tokenIds) {
-    writer.writeArray(tokens, (w, token) =>
-      w.writeUInt(tokenIds.indexOf(token.tokenId)).writeBigUInt(ensureBigInt(token.amount))
-    );
+    for (const token of tokens) {
+      writer.writeUInt(tokenIds.indexOf(token.tokenId)).writeBigUInt(ensureBigInt(token.amount));
+    }
   } else {
-    writer.writeArray(tokens, (w, token) =>
-      w.writeHex(token.tokenId).writeBigUInt(ensureBigInt(token.amount))
-    );
+    for (const token of tokens) {
+      writer.writeHex(token.tokenId).writeBigUInt(ensureBigInt(token.amount));
+    }
   }
 }
 
-function writeRegisters(writer: SigmaByteWriter, registers: NonMandatoryRegisters): void {
-  const keys = Object.keys(registers).sort();
-  const values: string[] = [];
+const REGISTER_KEYS: readonly (keyof NonMandatoryRegisters)[] = [
+  "R4",
+  "R5",
+  "R6",
+  "R7",
+  "R8",
+  "R9"
+];
+const REGISTER_KEY_SET: ReadonlySet<string> = new Set(REGISTER_KEYS);
 
-  for (const key of keys) {
-    const value = registers[key as keyof NonMandatoryRegisters];
-    if (!value) continue;
+function extractPackedRegisters(registers: NonMandatoryRegisters): string[] {
+  for (const key in registers) {
+    if (!REGISTER_KEY_SET.has(key) && registers[key as keyof NonMandatoryRegisters]) {
+      throw new Error(`Unexpected additional register key: ${key}.`);
+    }
+  }
+
+  const values: string[] = [];
+  let sawMissing = false;
+
+  for (const key of REGISTER_KEYS) {
+    const value = registers[key];
+    if (!value) {
+      sawMissing = true;
+      continue;
+    }
+    if (sawMissing) {
+      throw new Error(`Additional registers must be densely packed without gaps before ${key}.`);
+    }
 
     values.push(value);
   }
 
-  writer.writeArray(values, (w, value) => w.writeHex(value));
+  return values;
+}
+
+function writeRegisters(writer: SigmaByteWriter, registers: NonMandatoryRegisters): void {
+  const values = extractPackedRegisters(registers);
+
+  writer.write(values.length);
+  for (const value of values) {
+    writer.writeHex(value);
+  }
 }
 
 /**
@@ -93,21 +129,17 @@ export function estimateBoxSize(
   size += byteSizeOf(box.ergoTree);
   size += estimateVLQSize(box.creationHeight);
 
-  size += estimateVLQSize(box.assets.length);
+  size += 1; // token count is encoded as a single unsigned byte (UByte)
   for (const asset of box.assets) {
     size += byteSizeOf(asset.tokenId) + estimateVLQSize(asset.amount);
   }
 
-  let registersLength = 0;
-  for (const key in box.additionalRegisters) {
-    const register = box.additionalRegisters[key as keyof NonMandatoryRegisters];
-    if (register) {
-      size += byteSizeOf(register);
-      registersLength++;
-    }
+  const registers = extractPackedRegisters(box.additionalRegisters);
+  for (const register of registers) {
+    size += byteSizeOf(register);
   }
 
-  size += estimateVLQSize(registersLength);
+  size += 1; // non-mandatory register count is encoded as a single unsigned byte (UByte)
   size += 32; // transaction id (BLAKE2b 256 hash)
   size += estimateVLQSize(isBox(box) ? box.index : MAX_UINT16_VALUE);
 
@@ -149,8 +181,8 @@ export function deserializeEmbeddedBox(
 
   const assets = readTokens(reader, distinctTokenIds);
 
-  // TokenIDs need to be written in the full box writer
-  boxIdWriter.writeUInt(assets.length);
+  // TokenIDs need to be written in the full box writer (token count is UByte)
+  boxIdWriter.write(assets.length);
   for (const asset of assets) {
     boxIdWriter.writeHex(asset.tokenId).writeBigUInt(asset.amount);
   }
@@ -226,20 +258,30 @@ function readErgoTree(reader: SigmaByteReader): Uint8Array {
 }
 
 function readTokens(reader: SigmaByteReader, tokenIds?: string[]): TokenAmount<bigint>[] {
-  return reader.readArray((r) => ({
-    tokenId: tokenIds ? tokenIds[r.readUInt()] : hex.encode(r.readBytes(32)),
-    amount: r.readBigUInt()
-  }));
+  const count = reader.readByte();
+  const tokens: TokenAmount<bigint>[] = new Array(count);
+
+  for (let i = 0; i < count; i++) {
+    tokens[i] = {
+      tokenId: tokenIds ? tokenIds[reader.readUInt()] : hex.encode(reader.readBytes(32)),
+      amount: reader.readBigUInt()
+    };
+  }
+
+  return tokens;
 }
 
 function readRegisters(reader: SigmaByteReader): NonMandatoryRegisters {
   const registers: NonMandatoryRegisters = {};
-  const count = reader.readUInt();
+  const count = reader.readByte();
+  if (count > REGISTER_KEYS.length) {
+    throw new Error(`Box register count ${count} exceeds maximum ${REGISTER_KEYS.length}.`);
+  }
 
   for (let i = 0; i < count; i++) {
     // const key = reader.readByte();
     const value = SConstant.from(reader).toHex();
-    registers[`R${(i + 4).toString()}` as keyof NonMandatoryRegisters] = value;
+    registers[REGISTER_KEYS[i]] = value;
   }
 
   return registers;

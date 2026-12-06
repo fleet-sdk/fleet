@@ -41,10 +41,10 @@ function writeSignedInput(writer: SigmaByteWriter, input: SignedInput): void {
   writeExtension(writer, input.spendingProof?.extension);
 }
 
-function writeUnsignedInput(writer: SigmaByteWriter, input: Input): void {
+function writeUnsignedInput(writer: SigmaByteWriter, input: UnsignedInput): void {
   writer.writeHex(input.boxId);
   writeProof(writer, null);
-  writeExtension(writer, isSignedInput(input) ? input.spendingProof?.extension : input.extension);
+  writeExtension(writer, input.extension);
 }
 
 function isSignedInput(input: Input): input is SignedInput {
@@ -71,16 +71,28 @@ function writeExtension(
   }
 
   const keys = Object.keys(extension);
-  const values: [string, string][] = [];
+  const values: [number, string][] = [];
 
   for (const key of keys) {
     const value = extension[key];
     if (!value) continue;
 
-    values.push([key, value]);
+    const id = Number(key);
+    if (!Number.isInteger(id) || id < 0 || id > 127) {
+      throw new Error(`Invalid context extension variable id: ${key}.`);
+    }
+
+    values.push([id, value]);
   }
 
-  writer.writeArray(values, (w, [key, value]) => w.writeUInt(Number(key)).writeHex(value));
+  if (values.length > 127) {
+    throw new Error(`Context extension entry count ${values.length} exceeds maximum 127.`);
+  }
+
+  writer.write(values.length);
+  for (const [id, value] of values) {
+    writer.write(id).writeHex(value);
+  }
 }
 
 function getDistinctTokenIds(outputs: readonly BoxCandidate<Amount>[]) {
@@ -92,12 +104,41 @@ function getDistinctTokenIds(outputs: readonly BoxCandidate<Amount>[]) {
 
 export function deserializeTransaction<T extends Transaction>(input: ByteInput): T {
   const reader = new SigmaByteReader(input);
+  const unsignedWriter = new SigmaByteWriter(reader.bytes.length);
 
-  const inputs = reader.readArray(readInput);
-  const id = computeId(reader, inputs);
+  const inputCount = reader.readUInt();
+  unsignedWriter.writeUInt(inputCount);
+
+  const parsedInputs: Array<{
+    boxId: string;
+    proofBytes: string | null;
+    extension: Record<string, string>;
+  }> = new Array(inputCount);
+  let hasAnyProof = false;
+
+  for (let i = 0; i < inputCount; i++) {
+    const parsed = readRawInput(reader, unsignedWriter);
+    if (parsed.proofBytes !== null) hasAnyProof = true;
+    parsedInputs[i] = parsed;
+  }
+
+  const inputs: Array<SignedInput | UnsignedInput> = parsedInputs.map((p) =>
+    hasAnyProof
+      ? {
+          boxId: p.boxId,
+          spendingProof: { proofBytes: p.proofBytes ?? "", extension: p.extension }
+        }
+      : { boxId: p.boxId, extension: p.extension }
+  );
+
+  unsignedWriter.writeBytes(reader.bytes.subarray(reader.cursor));
+  const id = hex.encode(blake2b256(unsignedWriter.toBytes()));
   const dataInputs = reader.readArray((r) => ({ boxId: hex.encode(r.readBytes(32)) }));
   const tokenIds = reader.readArray((r) => hex.encode(r.readBytes(32)));
   const outputs = reader.readArray((r, i) => deserializeEmbeddedBox(r, tokenIds, id, i));
+  if (!reader.isEmpty) {
+    throw new Error("Unexpected trailing bytes after transaction.");
+  }
 
   return {
     id,
@@ -107,30 +148,36 @@ export function deserializeTransaction<T extends Transaction>(input: ByteInput):
   } as T;
 }
 
-function readInput(reader: SigmaByteReader): SignedInput | UnsignedInput {
-  const boxId = hex.encode(reader.readBytes(32));
+function readRawInput(
+  reader: SigmaByteReader,
+  unsignedWriter: SigmaByteWriter
+): { boxId: string; proofBytes: string | null; extension: Record<string, string> } {
+  const boxIdBytes = reader.readBytes(32);
+  const boxId = hex.encode(boxIdBytes);
 
   const proofLength = reader.readUInt();
   const proofBytes = proofLength > 0 ? hex.encode(reader.readBytes(proofLength)) : null;
 
-  const extensionLength = reader.readUInt();
+  const extStart = reader.cursor;
+  const extensionLength = reader.readI8();
+  if (extensionLength < 0) {
+    throw new Error(`Negative amount of context extension values: ${extensionLength}.`);
+  }
   const extension: Record<string, string> = {};
   for (let i = 0; i < extensionLength; i++) {
-    extension[reader.readUInt()] = SConstant.from(reader).toHex();
+    const key = reader.readI8();
+    if (key < 0) {
+      throw new Error(`Negative id of context extension variable: ${key}.`);
+    }
+    extension[key] = SConstant.from(reader).toHex();
   }
+  const extEnd = reader.cursor;
 
-  return proofBytes ? { boxId, spendingProof: { proofBytes, extension } } : { boxId, extension };
-}
+  // Preserve exact wire extension byte order (without JS Object.keys re-sorting) for txId hashing
+  unsignedWriter
+    .writeBytes(boxIdBytes)
+    .write(0)
+    .writeBytes(reader.bytes.subarray(extStart, extEnd));
 
-/**
- * Computes the transaction ID by serializing inputs as unsigned (excluding proofs),
- * even for signed transactions.
- */
-function computeId(reader: SigmaByteReader, inputs: Input[]): string {
-  const bytes = new SigmaByteWriter(reader.bytes.length)
-    .writeArray(inputs, (w, input) => writeUnsignedInput(w, input)) // write inputs as unsigned
-    .writeBytes(reader.bytes.subarray(reader.cursor))
-    .toBytes();
-
-  return hex.encode(blake2b256(bytes));
+  return { boxId, proofBytes, extension };
 }
