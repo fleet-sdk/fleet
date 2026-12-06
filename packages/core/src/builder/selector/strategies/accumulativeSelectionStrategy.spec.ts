@@ -81,4 +81,22 @@ describe("Accumulative selection strategy", () => {
       expect(utxoSum(inputs, t.tokenId)).toBeGreaterThanOrEqual(t.amount);
     }
   });
+
+  it("Should select a box with duplicate tokenId entries at most once", () => {
+    const tokenId = "007fd64d1ee54d78dd269c8930a38286caa28d3f29d27cadcb796418ab15c283";
+    const dupBox = {
+      ...regularBoxes[0],
+      assets: [
+        { tokenId, amount: 40n },
+        { tokenId, amount: 60n }
+      ]
+    };
+    const selector = new AccumulativeSelectionStrategy();
+    const selected = selector.select([dupBox], {
+      tokens: [{ tokenId, amount: 80n }]
+    });
+
+    expect(selected).toHaveLength(1);
+    expect(selected[0].boxId).toBe(dupBox.boxId);
+  });
 });

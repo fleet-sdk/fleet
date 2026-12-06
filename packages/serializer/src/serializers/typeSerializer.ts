@@ -71,9 +71,9 @@ export const typeSerializer = {
           const len = type.elementsType.length;
           assert(len >= 2 && len <= 255, "Invalid type: tuples must have between 2 and 255 items.");
 
-          // Generic tuple
+          // Generic tuple (length is UByte per TypeSerializer.scala)
           writer.write(descriptors.tuple.genericTupleTypeCode);
-          writer.writeUInt(len);
+          writer.write(len);
         }
       }
 
@@ -103,7 +103,9 @@ export const typeSerializer = {
           return new SCollType(internal);
         }
         case constructorCode.nestedColl: {
-          return new SCollType(new SCollType(getPrimitiveType(embdCode)));
+          const internal = embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode);
+
+          return new SCollType(new SCollType(internal));
         }
         case constructorCode.pairOne: {
           const internal =
@@ -134,7 +136,8 @@ export const typeSerializer = {
 
     switch (byte) {
       case descriptors.tuple.genericTupleTypeCode: {
-        const len = r.readUInt();
+        const len = r.readByte();
+        assert(len >= 2, "Invalid type: tuples must have between 2 and 255 items.");
         const wrapped = new Array<SType>(len);
         for (let i = 0; i < len; i++) {
           wrapped[i] = this.deserialize(r);

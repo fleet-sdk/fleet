@@ -4,7 +4,7 @@ import { manyTokensBoxes, regularBoxes, validBoxes } from "_test-vectors";
 import { mockUTxO } from "packages/mock-chain/src";
 import { describe, expect, it, test } from "vitest";
 import { boxVectors, deserializationTestVectors } from "../_test-vectors/boxVectors";
-import { SigmaByteReader } from "../coders";
+import { SigmaByteReader, SigmaByteWriter } from "../coders";
 import { deserializeBox, estimateBoxSize, serializeBox } from "./boxSerializer";
 
 describe("ErgoBox serialization", () => {
@@ -111,5 +111,84 @@ describe("ErgoBox serialization", () => {
     expect(() => deserializeBox(serializeBox(box).toBytes())).toThrow(
       "ErgoTree parsing without the size flag is not supported."
     );
+  });
+
+  it("Should encode and decode 128-token box using 1-byte UByte token count", () => {
+    const assets = Array.from({ length: 128 }, (_, i) => ({
+      tokenId: i.toString(16).padStart(64, "0"),
+      amount: 1n
+    }));
+    const box = {
+      boxId: "0".repeat(64),
+      transactionId: "1".repeat(64),
+      index: 0,
+      value: 1000000n,
+      ergoTree: "0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      creationHeight: 100,
+      assets,
+      additionalRegisters: {}
+    };
+    const serialized = serializeBox(box, new SigmaByteWriter(8192)).toBytes();
+    expect(estimateBoxSize(box)).toBe(serialized.length);
+    const deserialized = deserializeBox(serialized);
+    expect(deserialized.assets).toHaveLength(128);
+    expect(deserialized.boxId).toBe(hex.encode(blake2b256(serialized)));
+  });
+
+  it("Should reject boxes with more than 255 tokens", () => {
+    const assets = Array.from({ length: 256 }, (_, i) => ({
+      tokenId: i.toString(16).padStart(64, "0"),
+      amount: 1n
+    }));
+    const box = {
+      boxId: "0".repeat(64),
+      transactionId: "1".repeat(64),
+      index: 0,
+      value: 1000000n,
+      ergoTree: "0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      creationHeight: 100,
+      assets,
+      additionalRegisters: {}
+    };
+    expect(() => serializeBox(box, new SigmaByteWriter(16384))).toThrow(
+      "Box token count 256 exceeds maximum 255."
+    );
+  });
+
+  it("Should reject non-densely packed, unexpected, or out-of-range additional registers", () => {
+    const baseBox = {
+      boxId: "0".repeat(64),
+      transactionId: "1".repeat(64),
+      index: 0,
+      value: 1000000n,
+      ergoTree: "0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      creationHeight: 100,
+      assets: [],
+      additionalRegisters: {
+        R4: "0402",
+        R6: "0404"
+      }
+    };
+    expect(() => serializeBox(baseBox)).toThrow("densely packed");
+    expect(() => estimateBoxSize(baseBox)).toThrow("densely packed");
+
+    const invalidKeyBox = {
+      ...baseBox,
+      additionalRegisters: {
+        R4: "0402",
+        R10: "0404"
+      } as unknown as Box["additionalRegisters"]
+    };
+    expect(() => serializeBox(invalidKeyBox)).toThrow("Unexpected additional register key: R10.");
+    expect(() => estimateBoxSize(invalidKeyBox)).toThrow(
+      "Unexpected additional register key: R10."
+    );
+
+    // Mutate register count byte from 0x00 to 0x07 in a serialized box with no registers
+    const validBytes = serializeBox({ ...baseBox, additionalRegisters: {} }).toBytes();
+    const regCountIdx = validBytes.length - 33 - 1; // 32-byte txId + 1-byte index (0) precedes end
+    const corrupted = new Uint8Array(validBytes);
+    corrupted[regCountIdx] = 7;
+    expect(() => deserializeBox(corrupted)).toThrow("Box register count 7 exceeds maximum 6.");
   });
 });
