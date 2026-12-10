@@ -99,6 +99,85 @@ describe("Model", () => {
 
     expect(transaction.change).to.have.length(1);
   });
+
+  it("Should detach inputs, output candidates, hydrated JSON, and child outpoints", () => {
+    const baseBox = regularBoxes[0];
+    const asset = { tokenId: "ab".repeat(32), amount: 1n };
+    const sourceBox = new OutputBuilder(baseBox.value, baseBox.ergoTree, 0)
+      .addTokens(asset)
+      .setAdditionalRegisters({ R4: "0402" })
+      .build()
+      .toBox("00".repeat(32), 0);
+    const source = new ErgoUnsignedInput(sourceBox).setContextExtension({ 0: "0402" });
+    const output = new OutputBuilder(source.value, baseBox.ergoTree)
+      .addTokens(asset)
+      .setAdditionalRegisters({ R4: "0402" });
+    const tx = new TransactionBuilder(1).from(source).to(output).build();
+    const id = tx.id;
+    const child = tx.outputs[0].boxId;
+
+    source.setContextExtension({ 0: "0404" });
+    output.setAdditionalRegisters({ R4: "0404" });
+    tx.inputs[0].setContextExtension({ 0: "0406" });
+    tx.toEIP12Object().inputs[0].extension[0] = "0408";
+    tx.toEIP12Object().inputs[0].additionalRegisters.R4 = "0408";
+    tx.toEIP12Object().outputs[0].additionalRegisters.R4 = "0408";
+    tx.outputs[0].toCandidate().additionalRegisters.R4 = "040a";
+    tx.inputs[0].assets[0].amount = 9n;
+    tx.outputs[0].assets[0].amount = 9n;
+    tx.toEIP12Object().outputs[0].assets[0].amount = "9";
+    tx.outputs.pop();
+
+    expect(hex.encode(blake2b256(tx.toBytes()))).toBe(id);
+    expect(tx.outputs).toHaveLength(1);
+    expect(tx.outputs[0].boxId).toBe(child);
+    expect(tx.inputs[0].extension).toEqual({ 0: "0402" });
+    expect(tx.toEIP12Object().inputs[0].additionalRegisters.R4).toBe("0402");
+    expect(tx.toEIP12Object().outputs[0].additionalRegisters.R4).toBe("0402");
+    expect(tx.outputs[0].assets[0].amount).toBe(1n);
+  });
+
+  it("Should preserve and detach change metadata on spent and data inputs", () => {
+    const box = regularBoxes[0];
+    const parent = new TransactionBuilder(0)
+      .from(box)
+      .to(new OutputBuilder(1000000n, box.ergoTree))
+      .sendChangeTo(box.ergoTree)
+      .build();
+    const change = parent.change[0];
+    const child = new TransactionBuilder(1)
+      .from(change)
+      .to(new OutputBuilder(change.value, change.ergoTree).addTokens(change.assets))
+      .build();
+    const reader = new TransactionBuilder(1)
+      .from(parent.outputs[0])
+      .withDataFrom(change)
+      .to(new OutputBuilder(1000000n, box.ergoTree))
+      .build();
+
+    for (const input of [child.inputs[0], reader.dataInputs[0]]) {
+      expect(input.change).toBe(true);
+      expect(input.boxId).toBe(change.boxId);
+      expect(input.toCandidate().flags).not.toBe(change.toCandidate().flags);
+      input.toCandidate().flags = { change: false };
+    }
+
+    expect(child.inputs[0].change).toBe(true);
+    expect(reader.dataInputs[0].change).toBe(true);
+    expect(child.toEIP12Object().inputs[0]).not.toHaveProperty("flags");
+  });
+
+  it("Should compute burning safely when inputs array is empty", () => {
+    const candidate = new OutputBuilder(1000000n, regularBoxes[0].ergoTree, 1)
+      .addTokens({ tokenId: "ab".repeat(32), amount: 2n })
+      .build();
+    const emptyInputsTx = new ErgoUnsignedTransaction([], [], [candidate]);
+
+    expect(emptyInputsTx.burning).toEqual({
+      nanoErgs: -1000000n,
+      tokens: [{ tokenId: "ab".repeat(32), amount: -2n }]
+    });
+  });
 });
 
 describe("Chaining", () => {
