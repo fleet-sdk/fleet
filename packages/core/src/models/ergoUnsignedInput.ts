@@ -54,7 +54,7 @@ export class ErgoUnsignedInput<
   override toPlainObject(type: "minimal"): UnsignedInput;
   override toPlainObject(type: PlainObjectType): EIP12UnsignedInput | UnsignedInput;
   override toPlainObject(type: PlainObjectType): EIP12UnsignedInput | UnsignedInput {
-    return { ...super.toPlainObject(type), extension: this.extension };
+    return { ...super.toPlainObject(type), extension: { ...this.extension } };
   }
 
   toDataInputPlainObject(type: "EIP-12"): EIP12UnsignedDataInput;
