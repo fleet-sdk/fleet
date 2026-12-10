@@ -3,7 +3,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { Address, verify_signature } from "ergo-lib-wasm-nodejs";
 import fc from "fast-check";
 import { describe, expect, it, test } from "vitest";
-import { sign, umod, verify } from "./proveDLogProtocol";
+import { encodeProof, sign, umod, verify } from "./proveDLogProtocol";
 
 const { getPublicKey } = secp256k1;
 const testVectors = [
@@ -61,14 +61,14 @@ describe("ProveDLog protocol", () => {
     expect(verify(message, signature, publicKey)).to.be.equal(tv.isValid);
   });
 
-  it("Should throw if trying to verify with an invalid public key", () => {
+  it("Should reject an invalid public key", () => {
     const msg = hex.decode("deadbeef");
     const proof = hex.decode(
       "3506a7213dc1be4ad822a9cbab2f4a188778cfb3b2b4cfea76a4fe71760715fed7e2de9c13f492c7981663b03986f454d494da39a269c70c"
     );
     const pk = hex.decode("01010ba8a2cba190547dd5569f2421d2f60426637c40bd325d1bea0f1b3e8d83be");
 
-    expect(() => verify(msg, proof, pk)).to.throw("Invalid Public Key.");
+    expect(verify(msg, proof, pk)).to.be.false;
   });
 
   it("Should sign and verify random messages", () => {
@@ -88,4 +88,20 @@ describe("ProveDLog protocol", () => {
       )
     );
   });
+});
+
+it("encodes full-width proof fields and rejects out-of-range scalars and zero commitment", () => {
+  const key = secp256k1.utils.randomSecretKey();
+  const message = Uint8Array.of(1);
+  const proof = sign(message, key);
+  const pk = getPublicKey(key);
+  expect(proof).toHaveLength(56);
+  expect(verify(message, proof, pk)).toBe(true);
+  for (const size of [0, 55, 56, 57])
+    expect(verify(message, new Uint8Array(size).fill(255), pk)).toBe(false);
+  expect(verify(message, encodeProof(0n, 0n), pk)).toBe(false);
+});
+
+it("left-pads both fields independently", () => {
+  expect(hex.encode(encodeProof(1n, 2n))).toBe(`${"00".repeat(23)}01${"00".repeat(31)}02`);
 });
