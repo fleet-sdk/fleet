@@ -17,9 +17,14 @@
       }
     },
     "./wordlists": {
-      "types": "./dist/wordlists.d.ts",
-      "import": "./dist/wordlists.mjs",
-      "require": "./dist/wordlists.js"
+      "import": {
+        "types": "./dist/wordlists.d.mts",
+        "default": "./dist/wordlists.mjs"
+      },
+      "require": {
+        "types": "./dist/wordlists.d.ts",
+        "default": "./dist/wordlists.js"
+      }
     }
   },
   "sideEffects": false,
