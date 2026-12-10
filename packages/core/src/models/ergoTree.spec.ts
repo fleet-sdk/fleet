@@ -383,4 +383,28 @@ describe("JSON object construction", () => {
       "Constant with name 'non-existing' not found."
     );
   });
+
+  it("Should write zero constant count when segregated constants are omitted", () => {
+    const unsized = ErgoTree.from({ header: "10", expressionTree: "d10101" });
+    expect(unsized.toHex()).to.be.equal("1000d10101");
+    expect(unsized.constants).to.be.empty;
+
+    const sized = ErgoTree.from({ header: "18", expressionTree: "d10101" });
+    expect(sized.toHex()).to.be.equal("180400d10101");
+    expect(sized.bytes[1]).to.be.equal(sized.bytes.length - 2);
+    expect(sized.constants).to.be.empty;
+  });
+
+  it("Should frame exact decoded constant and expression byte lengths", () => {
+    for (const header of ["1a", "0x1a"]) {
+      const tree = ErgoTree.from({
+        header,
+        expressionTree: "d17300",
+        constants: [{ value: "0402", type: "Int" }]
+      });
+      expect(tree.toHex()).to.be.equal("1a06010402d17300");
+      expect(tree.bytes[1]).to.be.equal(tree.bytes.length - 2);
+      expect(tree.constants[0].data).to.be.equal(1);
+    }
+  });
 });
