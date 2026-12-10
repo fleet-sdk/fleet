@@ -383,4 +383,23 @@ describe("JSON object construction", () => {
       "Constant with name 'non-existing' not found."
     );
   });
+
+  it("Should reject replacing an ambiguous duplicate constant name", () => {
+    const tree = ErgoTree.from({
+      header: "10",
+      expressionTree: "d10101",
+      constants: [
+        { name: "same", value: "0402", type: "Int" },
+        { name: "same", value: "0404", type: "Int" },
+        { name: "same", value: "0406", type: "Int" }
+      ]
+    });
+
+    expect(() => tree.replaceConstant("same", SInt(3))).to.throw(
+      "Ambiguous constant name 'same'. Use its index."
+    );
+
+    tree.replaceConstant(0, SInt(3));
+    expect(tree.constants.map((c) => c.data)).to.deep.equal([3, 2, 3]);
+  });
 });
