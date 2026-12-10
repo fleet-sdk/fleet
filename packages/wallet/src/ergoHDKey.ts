@@ -30,8 +30,7 @@ export type PublicKeyOptions = HDKeyOptions & {
 };
 
 type ExtendedErgoKey = ErgoHDKey & { chainCode: Uint8Array };
-type FullErgoKey = ExtendedErgoKey & {
-  chainCode: Uint8Array;
+type FullErgoKey = ErgoHDKey & {
   privateKey: Uint8Array;
 };
 type NeuteredErgoKey = Omit<ErgoHDKey, "privateKey" | "extendedPrivateKey">;
@@ -41,19 +40,33 @@ export class ErgoHDKey {
   #address?: ErgoAddress;
 
   constructor(keyOrOpt: HDKey | PrivateKeyOptions | PublicKeyOptions) {
-    this.#root = keyOrOpt instanceof HDKey ? keyOrOpt : new HDKey(keyOrOpt);
+    const privateKey = "privateKey" in keyOrOpt ? keyOrOpt.privateKey : undefined;
+    const publicKey = "publicKey" in keyOrOpt ? keyOrOpt.publicKey : undefined;
+    this.#root = new HDKey({
+      depth: keyOrOpt.depth,
+      index: keyOrOpt.index,
+      parentFingerprint: keyOrOpt.parentFingerprint,
+      versions: keyOrOpt instanceof HDKey ? { ...keyOrOpt.versions } : undefined,
+      chainCode: keyOrOpt.chainCode ? new Uint8Array(keyOrOpt.chainCode) : undefined,
+      privateKey: privateKey ? new Uint8Array(privateKey) : undefined,
+      publicKey: !privateKey && publicKey ? new Uint8Array(publicKey) : undefined
+    });
   }
 
   get publicKey(): Uint8Array {
-    return this.#root.publicKey as Uint8Array;
+    const bytes = this.#root.publicKey;
+    /* v8 ignore next -- @preserve */
+    if (!bytes) throw new Error("Missing public key.");
+    return new Uint8Array(bytes);
   }
 
+  /** Returns a caller-owned copy. Wipe it after use. */
   get privateKey(): Uint8Array | undefined {
-    return this.#root.privateKey ?? undefined;
+    return this.#root.privateKey?.slice();
   }
 
   get chainCode(): Uint8Array | undefined {
-    return this.#root.chainCode ?? undefined;
+    return this.#root.chainCode?.slice();
   }
 
   get extendedPublicKey(): string {
@@ -81,24 +94,21 @@ export class ErgoHDKey {
   }
 
   static async fromMnemonic(mnemonic: string, options?: FromMnemonicOptions): Promise<ErgoHDKey> {
-    return ErgoHDKey.fromMasterSeed(
-      await mnemonicToSeed(mnemonic, options?.passphrase),
-      options?.path
-    );
+    const seed = await mnemonicToSeed(mnemonic, options?.passphrase);
+    return fromOwnedSeed(seed, options?.path);
   }
 
   static fromMnemonicSync(mnemonic: string, options?: FromMnemonicOptions): ErgoHDKey {
-    return ErgoHDKey.fromMasterSeed(
-      mnemonicToSeedSync(mnemonic, options?.passphrase),
-      options?.path
-    );
+    return fromOwnedSeed(mnemonicToSeedSync(mnemonic, options?.passphrase), options?.path);
   }
 
   static fromMasterSeed(seed: Uint8Array, path = ERGO_CHANGE_PATH): ErgoHDKey {
     const key = HDKey.fromMasterSeed(seed);
-    if (path !== "") return new ErgoHDKey(key.derive(path));
-
-    return new ErgoHDKey(key);
+    try {
+      return path === "" ? new ErgoHDKey(key) : derivePath(key, path);
+    } finally {
+      key.wipePrivateData();
+    }
   }
 
   /**
@@ -116,16 +126,24 @@ export class ErgoHDKey {
       return new ErgoHDKey(keyOrOptions);
     }
 
-    const xKey = isHex(keyOrOptions) ? base58check.encode(hex.decode(keyOrOptions)) : keyOrOptions;
-    return new ErgoHDKey(HDKey.fromExtendedKey(xKey));
+    if (isHex(keyOrOptions)) {
+      const payload = hex.decode(keyOrOptions);
+      try {
+        return copyOwnedKey(HDKey.fromExtendedKey(base58check.encode(payload)));
+      } finally {
+        payload.fill(0);
+      }
+    }
+
+    return copyOwnedKey(HDKey.fromExtendedKey(keyOrOptions));
   }
 
   deriveChild(index: number): ErgoHDKey {
-    return new ErgoHDKey(this.#root.deriveChild(index));
+    return copyOwnedKey(this.#root.deriveChild(index));
   }
 
   derive(path: string): ErgoHDKey {
-    return new ErgoHDKey(this.#root.derive(path));
+    return derivePath(this.#root, path);
   }
 
   wipePrivateData(): NeuteredErgoKey {
@@ -134,14 +152,46 @@ export class ErgoHDKey {
   }
 
   isExtended(): this is ExtendedErgoKey {
-    return this.chainCode !== undefined;
+    return this.#root.chainCode !== null;
   }
 
   isNeutered(): this is NeuteredErgoKey {
-    return this.privateKey === undefined;
+    return this.#root.privateKey === null;
   }
 
   hasPrivateKey(): this is FullErgoKey {
-    return this.privateKey !== undefined;
+    return this.#root.privateKey !== null;
+  }
+}
+
+function fromOwnedSeed(seed: Uint8Array, path?: string) {
+  try {
+    return ErgoHDKey.fromMasterSeed(seed, path);
+  } finally {
+    seed.fill(0);
+  }
+}
+
+function copyOwnedKey(key: HDKey) {
+  try {
+    return new ErgoHDKey(key);
+  } finally {
+    key.wipePrivateData();
+  }
+}
+
+function derivePath(root: HDKey, path: string) {
+  const [origin, ...steps] = path.split("/");
+  // Let Scure validate each component. Retain the intermediate keys long enough to wipe them.
+  let current = root.derive(origin);
+  try {
+    for (const step of steps) {
+      const next = current.derive(`m/${step}`);
+      if (current !== root) current.wipePrivateData();
+      current = next;
+    }
+    return new ErgoHDKey(current);
+  } finally {
+    if (current !== root) current.wipePrivateData();
   }
 }
