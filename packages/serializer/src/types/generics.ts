@@ -1,5 +1,5 @@
 import { hex } from "@fleet-sdk/crypto";
-import { SGenericType, type SType } from "./base";
+import { SGenericType, SType } from "./base";
 import { descriptors } from "./descriptors";
 
 export class SCollType<T extends SType = SType> extends SGenericType<T> {
@@ -38,5 +38,77 @@ export class STupleType<T extends SType[] = SType[]> extends SGenericType<T> {
 
   toString(): string {
     return `(${this.elementsType.map((el) => el.toString()).join(", ")})`;
+  }
+}
+
+export class SOptionType<T extends SType = SType> extends SGenericType<T> {
+  get code(): number {
+    return descriptors.option.code;
+  }
+
+  toString(): string {
+    return `SOption[${this.elementsType.toString()}]`;
+  }
+}
+
+export class STypeVarType extends SType {
+  readonly #name: string;
+
+  constructor(name: string) {
+    super();
+    this.#name = name;
+  }
+
+  get code(): 0x67 {
+    return 0x67;
+  }
+
+  get embeddable(): boolean {
+    return false;
+  }
+
+  get name(): string {
+    return this.#name;
+  }
+
+  toString(): string {
+    return this.#name;
+  }
+}
+
+export class SFuncType extends SType {
+  readonly #domain: SType[];
+  readonly #range: SType;
+  readonly #tpeParams: STypeVarType[];
+
+  constructor(domain: SType[], range: SType, tpeParams: STypeVarType[] = []) {
+    super();
+    this.#domain = domain;
+    this.#range = range;
+    this.#tpeParams = tpeParams;
+  }
+
+  get code(): 0x70 {
+    return 0x70;
+  }
+
+  get embeddable(): boolean {
+    return false;
+  }
+
+  get domain(): SType[] {
+    return this.#domain;
+  }
+
+  get range(): SType {
+    return this.#range;
+  }
+
+  get tpeParams(): STypeVarType[] {
+    return this.#tpeParams;
+  }
+
+  toString(): string {
+    return `(${this.#domain.map((t) => t.toString()).join(", ")}) => ${this.#range.toString()}`;
   }
 }
