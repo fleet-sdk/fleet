@@ -9,7 +9,8 @@ import {
   SIntType,
   SLongType,
   SShortType,
-  SSigmaPropType
+  SSigmaPropType,
+  SUnsignedBigIntType
 } from "./primitives";
 
 export const constructorCode = Object.freeze({
@@ -40,6 +41,12 @@ const collDescriptor = Object.freeze({
   nestedCollTypeCode: typeCodeOf(constructorCode.nestedColl)
 }) satisfies Descriptor;
 
+const optionDescriptor = Object.freeze({
+  code: typeCodeOf(constructorCode.option),
+  embeddable: false,
+  optionCollectionTypeCode: typeCodeOf(constructorCode.optionCollection)
+}) satisfies Descriptor;
+
 const tupleDescriptor = Object.freeze({
   code: typeCodeOf(constructorCode.pairOne),
   embeddable: false,
@@ -60,10 +67,12 @@ export const descriptors = {
   bigInt: new SBigIntType(),
   groupElement: new SGroupElementType(),
   sigmaProp: new SSigmaPropType(),
+  unsignedBigInt: new SUnsignedBigIntType(),
   unit: new SUnitType(),
   box: new SBoxType(),
   avlTree: new SAvlTreeType(),
   coll: collDescriptor,
+  option: optionDescriptor,
   tuple: tupleDescriptor
 } satisfies { [key: string]: Descriptor };
 
@@ -99,6 +108,8 @@ export function getPrimitiveType(typeCode: number) {
       return descriptors.groupElement;
     case descriptors.sigmaProp.code:
       return descriptors.sigmaProp;
+    case descriptors.unsignedBigInt.code:
+      return descriptors.unsignedBigInt;
     default:
       throw new Error(
         `The type code '0x${typeCode.toString(16)}' is not a valid primitive type code.`

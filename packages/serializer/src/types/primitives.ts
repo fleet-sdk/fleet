@@ -95,3 +95,17 @@ export class SSigmaPropType extends SPrimitiveType<SConstant<Uint8Array>> {
     return "SSigmaProp";
   }
 }
+
+export class SUnsignedBigIntType extends SPrimitiveType<string | bigint, bigint> {
+  get code(): 0x09 {
+    return 0x09;
+  }
+
+  override coerce(data: BigIntInput): bigint {
+    return ensureBigInt(data);
+  }
+
+  toString(): string {
+    return "SUnsignedBigInt";
+  }
+}
