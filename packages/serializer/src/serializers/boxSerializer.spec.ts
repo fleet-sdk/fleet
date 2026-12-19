@@ -141,6 +141,20 @@ describe("ErgoBox: Coll item-type parse-time rejection", () => {
   const COLL_TRIPLET_BOX =
     "c0843d0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817980000010c48040467015400000000000000000000000000000000000000000000000000000000000000000000";
 
+  // Spec D3: the rejection must throw a plain Error, not a subclass carrying the same message
+  const expectPlainError = (fn: () => unknown): void => {
+    let thrown: unknown;
+
+    try {
+      fn();
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).constructor).toBe(Error);
+  };
+
   it("should accept a box with a Coll[Int] register", () => {
     const box = deserializeBox(COLL_INT_BOX);
 
@@ -149,22 +163,30 @@ describe("ErgoBox: Coll item-type parse-time rejection", () => {
 
   it("should reject a box with a Coll[T] register", () => {
     expect(() => deserializeBox(COLL_T_BOX)).toThrowError(/Parsing error: Coll element type/);
+
+    expectPlainError(() => deserializeBox(COLL_T_BOX));
   });
 
   it("should reject a box with a Coll[Coll[T]] register", () => {
     expect(() => deserializeBox(COLL_COLL_T_BOX)).toThrowError(/Parsing error: Coll element type/);
+
+    expectPlainError(() => deserializeBox(COLL_COLL_T_BOX));
   });
 
   it("should reject a box with a Coll[Option[T]] register", () => {
     expect(() => deserializeBox(COLL_OPTION_T_BOX)).toThrowError(
       /Parsing error: Coll element type/
     );
+
+    expectPlainError(() => deserializeBox(COLL_OPTION_T_BOX));
   });
 
   it("should reject a box with a Coll[(T, Int)] register", () => {
     expect(() => deserializeBox(COLL_PAIR_T_INT_BOX)).toThrowError(
       /Parsing error: Coll element type/
     );
+
+    expectPlainError(() => deserializeBox(COLL_PAIR_T_INT_BOX));
   });
 
   it("should accept a box with a Coll[(Int, Int, T)] register", () => {
