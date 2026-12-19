@@ -73,6 +73,12 @@ describe("dataSerializer: Coll item-type resolution", () => {
     expect(parse(new SCollType(new SOptionType(new SIntType())), EMPTY)).toEqual([]);
   });
 
+  it("accepts Coll[(SIntType, SIntType)]", () => {
+    expect(parse(new SCollType(new STupleType([new SIntType(), new SIntType()])), EMPTY)).toEqual(
+      []
+    );
+  });
+
   it("accepts other-arity tuple Coll item (SANTA control #5 shape)", () => {
     expect(
       parse(
