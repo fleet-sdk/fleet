@@ -1,7 +1,16 @@
 import { assert, type Box } from "@fleet-sdk/common";
 import type { SigmaByteReader, SigmaByteWriter } from "../coders";
 import type { SConstant } from "../sigmaConstant";
-import { type SCollType, type STupleType, type SType, isColl, isTuple } from "../types";
+import {
+  type SCollType,
+  SFuncType,
+  SOptionType,
+  type STupleType,
+  type SType,
+  STypeVarType,
+  isColl,
+  isTuple
+} from "../types";
 import { descriptors } from "../types/descriptors";
 import { type AvlTreeData, deserializeAvlTree, serializeAvlTree } from "./avlTreeSerializer";
 import { deserializeBox, serializeBox } from "./boxSerializer";
@@ -42,6 +51,38 @@ function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
   }
 
   assert(reader.cursor <= reader.bytes.length, "Parsing error: unexpected end of SigmaProp data.");
+}
+
+// Mirrors the JVM tItem/stypeToRType rule (sigma-state 6.0.7,
+// CoreDataSerializer.scala:176-183 and Evaluation.scala:18-55):
+// a Coll element is resolvable unless it contains a type variable
+// or a multi-arg/type-parameterized function type.
+function collItemResolvable(elemType: SType): boolean {
+  if (isTuple(elemType)) {
+    const items = (elemType as STupleType).elementsType;
+    // tItem: an arity-2 tuple element is fully resolved; any
+    // other arity is accepted as Coll[Any] without resolution.
+    return items.length !== 2 || items.every((t) => stypeResolvable(t));
+  }
+
+  return stypeResolvable(elemType);
+}
+
+function stypeResolvable(type: SType): boolean {
+  if (type instanceof STypeVarType) return false;
+  if (isColl(type)) return stypeResolvable((type as SCollType).elementsType);
+  if (type instanceof SOptionType) return stypeResolvable((type as SOptionType).elementsType);
+  if (isTuple(type)) return (type as STupleType).elementsType.every((t) => stypeResolvable(t));
+  if (type instanceof SFuncType) {
+    return (
+      type.domain.length === 1 &&
+      type.tpeParams.length === 0 &&
+      stypeResolvable(type.domain[0]) &&
+      stypeResolvable(type.range)
+    );
+  }
+
+  return true; // primitives and monomorphics always resolve
 }
 
 export const dataSerializer = {
@@ -165,6 +206,12 @@ export const dataSerializer = {
           case descriptors.byte.code:
             return reader.readBytes(length);
           default: {
+            if (!collItemResolvable(embeddedType)) {
+              throw new Error(
+                `Parsing error: Coll element type '${embeddedType.toString()}' is not resolvable.`
+              );
+            }
+
             const elements = new Array(length);
             for (let i = 0; i < length; i++) {
               elements[i] = this.deserialize(embeddedType, reader);
