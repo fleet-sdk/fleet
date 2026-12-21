@@ -8,6 +8,41 @@ import { deserializeBox, serializeBox } from "./boxSerializer";
 
 const GROUP_ELEMENT_LENGTH = 33;
 const PROVE_DLOG_OP = 0xcd;
+const PROVE_DH_TUPLE_OP = 0xce;
+const CAND_OP = 0x96;
+const COR_OP = 0x97;
+const CTHRESHOLD_OP = 0x98;
+const TRIVIAL_PROP_FALSE_OP = 0xd2;
+const TRIVIAL_PROP_TRUE_OP = 0xd3;
+
+/**
+ * Advances the reader past a SigmaBoolean whose opcode was already read.
+ */
+function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
+  switch (op) {
+    case PROVE_DLOG_OP:
+      reader.readBytes(GROUP_ELEMENT_LENGTH);
+      break;
+    case PROVE_DH_TUPLE_OP:
+      reader.readBytes(GROUP_ELEMENT_LENGTH * 4);
+      break;
+    case CAND_OP:
+    case COR_OP:
+    case CTHRESHOLD_OP: {
+      if (op === CTHRESHOLD_OP) reader.readUInt(); // k
+      const count = reader.readUInt();
+      for (let i = 0; i < count; i++) skipSigmaBoolean(reader, reader.readByte());
+      break;
+    }
+    case TRIVIAL_PROP_FALSE_OP:
+    case TRIVIAL_PROP_TRUE_OP:
+      break;
+    default:
+      throw new Error(`Parsing error: unexpected SigmaBoolean opcode 0x${(op | 0).toString(16)}`);
+  }
+
+  assert(reader.cursor <= reader.bytes.length, "Parsing error: unexpected end of SigmaProp data.");
+}
 
 export const dataSerializer = {
   serialize(data: unknown, type: SType, writer: SigmaByteWriter): SigmaByteWriter {
@@ -108,44 +143,46 @@ export const dataSerializer = {
         case descriptors.groupElement.code:
           return reader.readBytes(GROUP_ELEMENT_LENGTH);
         case descriptors.sigmaProp.code: {
-          if (reader.readByte() === PROVE_DLOG_OP) {
+          const start = reader.cursor;
+          const op = reader.readByte();
+          if (op === PROVE_DLOG_OP) {
             return this.deserialize(descriptors.groupElement, reader);
           }
 
-          break;
+          skipSigmaBoolean(reader, op);
+          return reader.bytes.slice(start, reader.cursor);
         }
       }
-    } else {
-      switch (type.code) {
-        case descriptors.coll.code: {
-          const length = reader.readUInt();
-          const embeddedType = (type as SCollType).elementsType;
+    }
+    switch (type.code) {
+      case descriptors.coll.code: {
+        const length = reader.readUInt();
+        const embeddedType = (type as SCollType).elementsType;
 
-          switch (embeddedType.code) {
-            case descriptors.bool.code:
-              return reader.readBits(length);
-            case descriptors.byte.code:
-              return reader.readBytes(length);
-            default: {
-              const elements = new Array(length);
-              for (let i = 0; i < length; i++) {
-                elements[i] = this.deserialize(embeddedType, reader);
-              }
-
-              return elements;
+        switch (embeddedType.code) {
+          case descriptors.bool.code:
+            return reader.readBits(length);
+          case descriptors.byte.code:
+            return reader.readBytes(length);
+          default: {
+            const elements = new Array(length);
+            for (let i = 0; i < length; i++) {
+              elements[i] = this.deserialize(embeddedType, reader);
             }
+
+            return elements;
           }
         }
-        case descriptors.tuple.code: {
-          return (type as STupleType).elementsType.map((t) => this.deserialize(t, reader));
-        }
-        case descriptors.unit.code:
-          return undefined;
-        case descriptors.box.code:
-          return deserializeBox(reader);
-        case descriptors.avlTree.code:
-          return deserializeAvlTree(reader);
       }
+      case descriptors.tuple.code: {
+        return (type as STupleType).elementsType.map((t) => this.deserialize(t, reader));
+      }
+      case descriptors.unit.code:
+        return undefined;
+      case descriptors.box.code:
+        return deserializeBox(reader);
+      case descriptors.avlTree.code:
+        return deserializeAvlTree(reader);
     }
 
     throw new Error(`Parsing error: '0x${type.code.toString(16)}' type not implemented.`);
