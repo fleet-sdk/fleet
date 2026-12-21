@@ -32,7 +32,7 @@ export function blake2b(message: ByteInput, options?: Blake2bOptions): Uint8Arra
 }
 
 export function blake2b256(message: ByteInput, options?: Blake2b256Options): Uint8Array {
-  return blake2b(message, { dkLen: 32, ...options });
+  return blake2b(message, { ...options, dkLen: 32 });
 }
 
 export function sha256(message: ByteInput): Uint8Array {

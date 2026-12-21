@@ -128,6 +128,53 @@ describe("Primitive types serialization and parsing", () => {
   });
 });
 
+describe("SigmaProp non-ProveDlog deserialization", () => {
+  const pk1 = "0200205e052506a4bc22dd580b721bfa994fe954ada92e8e9469636b47f57d9477";
+  const pk2 = "0200a4bffdc39c74ce1f31346dd4f47795b9dcd8cd256aab68828a4582e84d4c0e";
+  const pk3 = "0200c662d546939237a0195ef8be81fb0f939285c374b3589cc5d7172c98e33b22";
+
+  const vectors = [
+    { name: "ProveDHTuple", sigma: `ce${pk1}${pk2}${pk3}${pk1}` },
+    { name: "CAND", sigma: `9602cd${pk1}cd${pk2}` },
+    { name: "COR", sigma: `9702cd${pk1}cd${pk2}` },
+    { name: "COR nested CAND", sigma: `9702cd${pk1}9602cd${pk2}cd${pk3}` },
+    {
+      name: "CTHRESHOLD 2-of-3 with nested CAND",
+      sigma: `980203cd${pk1}9602cd${pk2}cd${pk3}cd${pk1}`
+    },
+    { name: "TrivialPropTrue", sigma: "d3" },
+    { name: "TrivialPropFalse", sigma: "d2" }
+  ];
+
+  it.each(vectors)("Should parse $name", ({ sigma }) => {
+    // trailing byte must not be consumed
+    const bytes = hex.decode(`08${sigma}ff`);
+    const reader = new SigmaByteReader(bytes);
+    const sconst = SConstant.from(reader);
+
+    expect(sconst.type.toString()).to.be.equal("SSigmaProp");
+    expect(sconst.data).to.be.deep.equal(hex.decode(sigma));
+    expect(reader.cursor).to.be.equal(bytes.length - 1);
+    expect(sconst.toHex()).to.be.equal(`08${sigma}`);
+    expect(SConstant.from(`08${sigma}`).toHex()).to.be.equal(`08${sigma}`);
+  });
+
+  it("Should keep ProveDlog data as a 33-byte point", () => {
+    expect(SConstant.from(`08cd${pk1}`).data).to.be.deep.equal(hex.decode(pk1));
+  });
+
+  it("Should throw on unknown SigmaBoolean opcode", () => {
+    expect(() => SConstant.from("08ff")).to.throw("unexpected SigmaBoolean opcode 0xff");
+    expect(() => SConstant.from("08")).to.throw("unexpected SigmaBoolean opcode 0x0");
+  });
+
+  it("Should throw on truncated input", () => {
+    // CTHRESHOLD declaring 3 children, only 2 present
+    expect(() => SConstant.from(`08980203cd${pk1}cd${pk2}`)).to.throw();
+    expect(() => SConstant.from(`08ce${pk1}${pk2}`)).to.throw("unexpected end");
+  });
+});
+
 describe("Monomorphic types serialization and parsing", () => {
   it("Should serialize SUnit", () => {
     const sUnitHex = "62";
@@ -322,8 +369,11 @@ describe("Not implemented types", () => {
     }).to.throw("Serialization error: '0x66' type not implemented.");
   });
 
-  it("Should fail when trying to deserialize a not implemented SigmaProp expression", () => {
-    expect(() => SConstant.from("08ce")).to.throw();
+  it("Should fail when trying to deserialize a not implemented type", () => {
+    const unimplementedType = { code: 0x66, embeddable: false } as unknown as SGroupElementType;
+    expect(() => dataSerializer.deserialize(unimplementedType, new SigmaByteReader([0]))).to.throw(
+      "Parsing error: '0x66' type not implemented."
+    );
   });
 
   it("Should fail when trying to deserialize empty bytes", () => {
