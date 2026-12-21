@@ -81,4 +81,15 @@ describe("Hashes smoke tests", () => {
       hex.decode("5d5b09f6dcb2d53a5fffc60c4ac0d55fabdf556069d6631545f42aa6e3500f2e")
     );
   });
+
+  it("Should always return a 32-byte digest from blake2b256 when options contains dkLen", () => {
+    const expected = blake2b("00", { key: "abcd", dkLen: 32 });
+    const shorter = { key: "abcd", dkLen: 16 };
+    const longer = { key: "abcd", dkLen: 64 };
+
+    expect(blake2b256("00", shorter)).toEqual(expected);
+    expect(blake2b256("00", shorter)).toHaveLength(32);
+    expect(blake2b256("00", longer)).toEqual(expected);
+    expect(blake2b256("00", longer)).toHaveLength(32);
+  });
 });
