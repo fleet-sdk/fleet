@@ -13,11 +13,30 @@ import {
   STypeVarType
 } from "../types";
 import { dataSerializer } from "./dataSerializer";
+import { typeSerializer } from "./typeSerializer";
 
 const EMPTY = "00"; // VLQ length 0: no element bytes are read
 
 const parse = (type: unknown, bytes: string): unknown =>
   dataSerializer.deserialize(type as never, new SigmaByteReader(hex.decode(bytes)));
+
+function parseConstant(bytes: string): unknown {
+  const reader = new SigmaByteReader(hex.decode(bytes));
+  const type = typeSerializer.deserialize(reader);
+  return dataSerializer.deserialize(type, reader);
+}
+
+function expectPlainRejection(fn: () => unknown): void {
+  try {
+    fn();
+  } catch (thrown: unknown) {
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).constructor).toBe(Error);
+    expect((thrown as Error).message).toMatch(/Parsing error: Coll element type/);
+    return;
+  }
+  expect.unreachable("expected a rejection");
+}
 
 describe("dataSerializer: Coll item-type resolution", () => {
   it("rejects Coll[STypeVarType]", () => {
@@ -101,6 +120,66 @@ describe("dataSerializer: Coll item-type resolution", () => {
 
   it("keeps Coll[SBool] bool fast path", () => {
     expect(parse(new SCollType(new SBoolType()), EMPTY)).toEqual([]);
+  });
+
+  // hexless reading: Coll[Coll[(Int, Int, T)]]
+  // type bytes [0,8) = 0c0c480404670154; rest = 00
+  // fleet verdict: REJECT "Parsing error: Coll element type 'SColl[(SInt, SInt, T)]' is not resolvable.", cursor 9
+  it("rejects Coll[Coll[(Int, Int, T)]] (nested non-pair tuple with a typevar)", () => {
+    expectPlainRejection(() => parseConstant("0c0c48040467015400"));
+  });
+
+  // hexless reading: Coll[() => Int]
+  // type bytes [0,5) = 0c70000400; rest = 00
+  // fleet verdict: REJECT "Parsing error: Coll element type '() => SInt' is not resolvable.", cursor 6
+  it("rejects Coll[() => Int] (0-arg function)", () => {
+    expectPlainRejection(() => parseConstant("0c7000040000"));
+  });
+
+  // hexless reading: Coll[[T](Int) => Int]
+  // type bytes [0,9) = 0c7001040401670154; rest = 00
+  // fleet verdict: REJECT "Parsing error: Coll element type '(SInt) => SInt' is not resolvable.", cursor 10
+  it("rejects Coll[[T](Int) => Int] (type-parameterized function)", () => {
+    expectPlainRejection(() => parseConstant("0c700104040167015400"));
+  });
+
+  // hexless reading: Coll[(Int) => T]
+  // type bytes [0,8) = 0c70010467015400; rest = 00
+  // fleet verdict: REJECT "Parsing error: Coll element type '(SInt) => T' is not resolvable.", cursor 9
+  it("rejects Coll[(Int) => T] (typevar function range)", () => {
+    expectPlainRejection(() => parseConstant("0c7001046701540000"));
+  });
+
+  // hexless reading: Coll[(T)]
+  // type bytes [0,6) = 0c6001670154; rest = 00
+  // fleet verdict: ACCEPT [], typeEnd 6, cursor 7
+  it("accepts Coll[(T)] (arity-1 tuple item)", () => {
+    expect(parseConstant("0c600167015400")).toEqual([]);
+  });
+
+  // hexless reading: Coll[(Int, Int, Coll[T])]
+  // type bytes [0,8) = 0c4804040c670154; rest = 00
+  // fleet verdict: ACCEPT [], typeEnd 8, cursor 9
+  it("accepts Coll[(Int, Int, Coll[T])] at len 0", () => {
+    expect(parseConstant("0c4804040c67015400")).toEqual([]);
+  });
+
+  // hexless reading: Coll[(Int, Int, Coll[T])]
+  // type bytes [0,8) = 0c4804040c670154; rest [8,12) = 01020200
+  // fleet verdict: REJECT "Parsing error: Coll element type 'T' is not resolvable.", cursor 12
+  it("rejects Coll[(Int, Int, Coll[T])] at len 1", () => {
+    expectPlainRejection(() => parseConstant("0c4804040c67015401020200"));
+  });
+
+  // hexless reading: Coll[Option[T]]
+  // type bytes [0,5) = 0c24670154; rest [5,7) = 0100
+  // fleet verdict: REJECT "Parsing error: Coll element type 'SOption[T]' is not resolvable.", cursor at throw = 6
+  it("rejects Coll[Option[T]] at len 1 before reading element bytes", () => {
+    const reader = new SigmaByteReader(hex.decode("0c246701540100"));
+    const type = typeSerializer.deserialize(reader);
+    expect(reader.cursor).toBe(5);
+    expectPlainRejection(() => dataSerializer.deserialize(type, reader));
+    expect(reader.cursor).toBe(6);
   });
 });
 
