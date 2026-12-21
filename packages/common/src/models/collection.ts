@@ -110,8 +110,6 @@ export abstract class Collection<InternalType, ExternalType> implements Iterable
   protected _addOneOrMore(items: OneOrMore<ExternalType>, options?: CollectionAddOptions): number {
     if (Array.isArray(items)) {
       if (isDefined(options) && isDefined(options.index)) {
-        // Insert in reverse order so the items keep their original order at
-        // the target index, without mutating the caller's array.
         for (let i = items.length - 1; i >= 0; i--) {
           this._addOne(items[i], options);
         }
