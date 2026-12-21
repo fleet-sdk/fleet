@@ -77,10 +77,7 @@ export class TokensCollection extends Collection<OutputToken<bigint>, OutputToke
 
     const previousLength = this.length;
     const len = super.add({ tokenId: token.tokenId, amount: token.amount });
-    // If the amount was summed into an existing item, the minting item is that
-    // item; otherwise it is the newly appended one. Track the item itself, not
-    // its index, so later insertions and removals cannot detach the minting
-    // metadata from the token it belongs to.
+    // If the amount was summed into an existing item, the minting item is that item; otherwise it is the newly appended one.
     const item =
       len > previousLength
         ? this._items[len - 1]
