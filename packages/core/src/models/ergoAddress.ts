@@ -50,12 +50,8 @@ function getPropositionBytes(ergoTree: Uint8Array): Uint8Array {
   const reader = new SigmaByteReader(ergoTree);
   const header = reader.readByte();
 
-  if (header & ergoTreeHeaderFlags.constantSegregation) {
-    throw new Error(
-      "Conversion to P2SH is not supported for ErgoTrees with segregated constants, " +
-        "as the script hash must be calculated over the proposition with the constants substituted into it."
-    );
-  }
+  if (header & ergoTreeHeaderFlags.constantSegregation)
+    throw new Error("Conversion to P2SH is not supported for ErgoTrees with segregated constants");
 
   if (header & ergoTreeHeaderFlags.sizeInclusion) {
     reader.readUInt(); // skip the tree size field
