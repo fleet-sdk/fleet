@@ -88,6 +88,7 @@ export class ErgoTree {
     if (typeof index === "string") {
       const namedIndex = this.#constantNames.get(index);
       if (namedIndex === undefined) throw new Error(`Constant with name '${index}' not found.`);
+      if (namedIndex < 0) throw new Error(`Ambiguous constant name '${index}'. Use its index.`);
 
       index = namedIndex;
     }
@@ -106,7 +107,7 @@ export class ErgoTree {
   }
 
   #nameConstant(index: number, name: string): ErgoTree {
-    this.#constantNames.set(name, index);
+    this.#constantNames.set(name, this.#constantNames.has(name) ? -1 : index);
     return this;
   }
 
