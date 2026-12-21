@@ -1,6 +1,6 @@
 import { hex } from "@fleet-sdk/crypto";
 import { describe, expect, it } from "vitest";
-import { SigmaByteReader } from "../coders";
+import { SigmaByteReader, SigmaByteWriter } from "../coders";
 import {
   SBoolType,
   SByteType,
@@ -9,6 +9,7 @@ import {
   SIntType,
   SOptionType,
   STupleType,
+  type SType,
   STypeVarType
 } from "../types";
 import { dataSerializer } from "./dataSerializer";
@@ -100,5 +101,48 @@ describe("dataSerializer: Coll item-type resolution", () => {
 
   it("keeps Coll[SBool] bool fast path", () => {
     expect(parse(new SCollType(new SBoolType()), EMPTY)).toEqual([]);
+  });
+});
+
+describe("dataSerializer: resolvable memoization", () => {
+  it("does not re-walk the item type for every nested collection instance", () => {
+    const t38 = new STupleType(new Array(38).fill(new SIntType()));
+    const t50 = new STupleType(new Array(50).fill(t38));
+    const c2 = new SCollType(t50);
+    const c1 = new SCollType(c2);
+    const root = new SCollType(c1);
+    const n = 10000;
+    const writer = new SigmaByteWriter(n + 8);
+    writer.writeUInt(n);
+    for (let i = 0; i < n; i++) writer.write(0x00);
+    const reader = new SigmaByteReader(writer.toBytes());
+
+    const start = Date.now();
+    const result = dataSerializer.deserialize(root, reader);
+    const elapsed = Date.now() - start;
+
+    const elements = result as unknown[];
+    expect(elements).toHaveLength(n);
+    expect(elements[0]).toEqual([]);
+    expect(elapsed).toBeLessThan(500);
+  }, 15_000);
+
+  it("re-evaluates the resolvable verdict after the item type mutates between calls", () => {
+    const tuple = new STupleType<SType[]>([new SIntType(), new SIntType()]);
+    const coll = new SCollType(new SCollType(tuple));
+
+    expect(parse(coll, EMPTY)).toEqual([]);
+    tuple.elementsType[1] = new STypeVarType("T");
+    expect(() => parse(coll, EMPTY)).toThrowError(/Parsing error: Coll element type/);
+
+    // The rejection must throw a plain Error, not a subclass carrying the same message
+    let thrown: unknown;
+    try {
+      parse(coll, EMPTY);
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).constructor).toBe(Error);
   });
 });

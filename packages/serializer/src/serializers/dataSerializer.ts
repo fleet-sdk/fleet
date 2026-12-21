@@ -57,32 +57,114 @@ function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
 // CoreDataSerializer.scala:176-183 and Evaluation.scala:18-55):
 // a Coll element is resolvable unless it contains a type variable
 // or a multi-arg/type-parameterized function type.
-function collItemResolvable(elemType: SType): boolean {
+function collItemResolvable(elemType: SType, cache: WeakSet<SType>): boolean {
   if (isTuple(elemType)) {
     const items = (elemType as STupleType).elementsType;
     // tItem: an arity-2 tuple element is fully resolved; any
     // other arity is accepted as Coll[Any] without resolution.
-    return items.length !== 2 || items.every((t) => stypeResolvable(t));
+    return items.length !== 2 || items.every((t) => stypeResolvable(t, cache));
   }
 
-  return stypeResolvable(elemType);
+  return stypeResolvable(elemType, cache);
 }
 
-function stypeResolvable(type: SType): boolean {
-  if (type instanceof STypeVarType) return false;
-  if (isColl(type)) return stypeResolvable((type as SCollType).elementsType);
-  if (type instanceof SOptionType) return stypeResolvable((type as SOptionType).elementsType);
-  if (isTuple(type)) return (type as STupleType).elementsType.every((t) => stypeResolvable(t));
-  if (type instanceof SFuncType) {
-    return (
+function stypeResolvable(type: SType, cache: WeakSet<SType>): boolean {
+  if (cache.has(type)) return true;
+
+  let resolvable: boolean;
+  if (type instanceof STypeVarType) {
+    resolvable = false;
+  } else if (isColl(type)) {
+    resolvable = stypeResolvable((type as SCollType).elementsType, cache);
+  } else if (type instanceof SOptionType) {
+    resolvable = stypeResolvable((type as SOptionType).elementsType, cache);
+  } else if (isTuple(type)) {
+    resolvable = (type as STupleType).elementsType.every((t) => stypeResolvable(t, cache));
+  } else if (type instanceof SFuncType) {
+    resolvable =
       type.domain.length === 1 &&
       type.tpeParams.length === 0 &&
-      stypeResolvable(type.domain[0]) &&
-      stypeResolvable(type.range)
-    );
+      stypeResolvable(type.domain[0], cache) &&
+      stypeResolvable(type.range, cache);
+  } else {
+    resolvable = true; // primitives and monomorphics always resolve
   }
 
-  return true; // primitives and monomorphics always resolve
+  if (resolvable) cache.add(type);
+  return resolvable;
+}
+
+function deserializeWithCache(
+  type: SType,
+  reader: SigmaByteReader,
+  cache: WeakSet<SType>
+): unknown {
+  if (type.embeddable) {
+    switch (type.code) {
+      case descriptors.bool.code:
+        return reader.readBool();
+      case descriptors.byte.code:
+        return reader.readI8();
+      case descriptors.short.code:
+        return reader.readI16();
+      case descriptors.int.code:
+        return reader.readI32();
+      case descriptors.long.code:
+        return reader.readI64();
+      case descriptors.bigInt.code:
+        return reader.readI256();
+      case descriptors.groupElement.code:
+        return reader.readBytes(GROUP_ELEMENT_LENGTH);
+      case descriptors.sigmaProp.code: {
+        const start = reader.cursor;
+        const op = reader.readByte();
+        if (op === PROVE_DLOG_OP) {
+          return deserializeWithCache(descriptors.groupElement, reader, cache);
+        }
+
+        skipSigmaBoolean(reader, op);
+        return reader.bytes.slice(start, reader.cursor);
+      }
+    }
+  }
+  switch (type.code) {
+    case descriptors.coll.code: {
+      const length = reader.readUInt();
+      const embeddedType = (type as SCollType).elementsType;
+
+      switch (embeddedType.code) {
+        case descriptors.bool.code:
+          return reader.readBits(length);
+        case descriptors.byte.code:
+          return reader.readBytes(length);
+        default: {
+          if (!collItemResolvable(embeddedType, cache)) {
+            throw new Error(
+              `Parsing error: Coll element type '${embeddedType.toString()}' is not resolvable.`
+            );
+          }
+
+          const elements = new Array(length);
+          for (let i = 0; i < length; i++) {
+            elements[i] = deserializeWithCache(embeddedType, reader, cache);
+          }
+
+          return elements;
+        }
+      }
+    }
+    case descriptors.tuple.code: {
+      return (type as STupleType).elementsType.map((t) => deserializeWithCache(t, reader, cache));
+    }
+    case descriptors.unit.code:
+      return undefined;
+    case descriptors.box.code:
+      return deserializeBox(reader);
+    case descriptors.avlTree.code:
+      return deserializeAvlTree(reader);
+  }
+
+  throw new Error(`Parsing error: '0x${type.code.toString(16)}' type not implemented.`);
 }
 
 export const dataSerializer = {
@@ -167,71 +249,6 @@ export const dataSerializer = {
   },
 
   deserialize(type: SType, reader: SigmaByteReader): unknown {
-    if (type.embeddable) {
-      switch (type.code) {
-        case descriptors.bool.code:
-          return reader.readBool();
-        case descriptors.byte.code:
-          return reader.readI8();
-        case descriptors.short.code:
-          return reader.readI16();
-        case descriptors.int.code:
-          return reader.readI32();
-        case descriptors.long.code:
-          return reader.readI64();
-        case descriptors.bigInt.code:
-          return reader.readI256();
-        case descriptors.groupElement.code:
-          return reader.readBytes(GROUP_ELEMENT_LENGTH);
-        case descriptors.sigmaProp.code: {
-          const start = reader.cursor;
-          const op = reader.readByte();
-          if (op === PROVE_DLOG_OP) {
-            return this.deserialize(descriptors.groupElement, reader);
-          }
-
-          skipSigmaBoolean(reader, op);
-          return reader.bytes.slice(start, reader.cursor);
-        }
-      }
-    }
-    switch (type.code) {
-      case descriptors.coll.code: {
-        const length = reader.readUInt();
-        const embeddedType = (type as SCollType).elementsType;
-
-        switch (embeddedType.code) {
-          case descriptors.bool.code:
-            return reader.readBits(length);
-          case descriptors.byte.code:
-            return reader.readBytes(length);
-          default: {
-            if (!collItemResolvable(embeddedType)) {
-              throw new Error(
-                `Parsing error: Coll element type '${embeddedType.toString()}' is not resolvable.`
-              );
-            }
-
-            const elements = new Array(length);
-            for (let i = 0; i < length; i++) {
-              elements[i] = this.deserialize(embeddedType, reader);
-            }
-
-            return elements;
-          }
-        }
-      }
-      case descriptors.tuple.code: {
-        return (type as STupleType).elementsType.map((t) => this.deserialize(t, reader));
-      }
-      case descriptors.unit.code:
-        return undefined;
-      case descriptors.box.code:
-        return deserializeBox(reader);
-      case descriptors.avlTree.code:
-        return deserializeAvlTree(reader);
-    }
-
-    throw new Error(`Parsing error: '0x${type.code.toString(16)}' type not implemented.`);
+    return deserializeWithCache(type, reader, new WeakSet());
   }
 };
