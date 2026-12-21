@@ -52,10 +52,9 @@ function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
   assert(reader.cursor <= reader.bytes.length, "Parsing error: unexpected end of SigmaProp data.");
 }
 
-// Mirrors the JVM tItem/stypeToRType rule (sigma-state 6.0.7,
-// CoreDataSerializer.scala:176-183 and Evaluation.scala:18-55):
-// a Coll element is resolvable unless it contains a type variable
-// or a multi-arg/type-parameterized function type.
+// Mirrors the JVM stypeToRType rule (sigma-state 6.0.7, CoreDataSerializer.scala:176-183,
+// Evaluation.scala:18-55): a Coll item is resolvable unless it contains a type variable
+// or a 0-arg, multi-arg, or type-parameterized function type.
 function collItemResolvable(elemType: SType, cache: WeakSet<SType>): boolean {
   if (isTuple(elemType)) {
     const items = (elemType as STupleType).elementsType;

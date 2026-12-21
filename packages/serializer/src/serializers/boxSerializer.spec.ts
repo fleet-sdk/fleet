@@ -141,7 +141,7 @@ describe("ErgoBox: Coll item-type parse-time rejection", () => {
   const COLL_TRIPLET_BOX =
     "c0843d0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817980000010c48040467015400000000000000000000000000000000000000000000000000000000000000000000";
 
-  // Spec D3: the rejection must throw a plain Error, not a subclass carrying the same message
+  // The rejection must throw a plain Error, not a subclass carrying the same message
   const expectPlainError = (fn: () => unknown): void => {
     let thrown: unknown;
 
