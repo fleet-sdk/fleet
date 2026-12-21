@@ -3,11 +3,10 @@ import type { SigmaByteReader, SigmaByteWriter } from "../coders";
 import type { SConstant } from "../sigmaConstant";
 import {
   type SCollType,
-  SFuncType,
-  SOptionType,
+  type SFuncType,
+  type SOptionType,
   type STupleType,
   type SType,
-  STypeVarType,
   isColl,
   isTuple
 } from "../types";
@@ -72,20 +71,20 @@ function stypeResolvable(type: SType, cache: WeakSet<SType>): boolean {
   if (cache.has(type)) return true;
 
   let resolvable: boolean;
-  if (type instanceof STypeVarType) {
+  if (type.code === descriptors.typeVar.code) {
     resolvable = false;
   } else if (isColl(type)) {
     resolvable = stypeResolvable((type as SCollType).elementsType, cache);
-  } else if (type instanceof SOptionType) {
+  } else if (type.code === descriptors.option.code) {
     resolvable = stypeResolvable((type as SOptionType).elementsType, cache);
   } else if (isTuple(type)) {
     resolvable = (type as STupleType).elementsType.every((t) => stypeResolvable(t, cache));
-  } else if (type instanceof SFuncType) {
+  } else if (type.code === descriptors.func.code) {
     resolvable =
-      type.domain.length === 1 &&
-      type.tpeParams.length === 0 &&
-      stypeResolvable(type.domain[0], cache) &&
-      stypeResolvable(type.range, cache);
+      (type as SFuncType).domain.length === 1 &&
+      (type as SFuncType).tpeParams.length === 0 &&
+      stypeResolvable((type as SFuncType).domain[0], cache) &&
+      stypeResolvable((type as SFuncType).range, cache);
   } else {
     resolvable = true; // primitives and monomorphics always resolve
   }
