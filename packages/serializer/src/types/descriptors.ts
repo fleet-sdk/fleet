@@ -1,6 +1,16 @@
 import type { SType } from "./base";
 import type { SCollType, STupleType } from "./generics";
-import { SAvlTreeType, SBoxType, SUnitType } from "./monomorphics";
+import {
+  SAnyType,
+  SAvlTreeType,
+  SBoxType,
+  SContextType,
+  SGlobalType,
+  SHeaderType,
+  SPreHeaderType,
+  SStringType,
+  SUnitType
+} from "./monomorphics";
 import {
   SBigIntType,
   SBoolType,
@@ -58,6 +68,16 @@ const tupleDescriptor = Object.freeze({
   genericTupleTypeCode: typeCodeOf(constructorCode.genericTuple)
 }) satisfies Descriptor;
 
+const typeVarDescriptor = Object.freeze({
+  code: 0x67,
+  embeddable: false
+} as const) satisfies Descriptor;
+
+const funcDescriptor = Object.freeze({
+  code: 0x70,
+  embeddable: false
+} as const) satisfies Descriptor;
+
 export const descriptors = {
   bool: new SBoolType(),
   byte: new SByteType(),
@@ -71,6 +91,14 @@ export const descriptors = {
   unit: new SUnitType(),
   box: new SBoxType(),
   avlTree: new SAvlTreeType(),
+  any: new SAnyType(),
+  context: new SContextType(),
+  string: new SStringType(),
+  header: new SHeaderType(),
+  preHeader: new SPreHeaderType(),
+  global: new SGlobalType(),
+  typeVar: typeVarDescriptor,
+  func: funcDescriptor,
   coll: collDescriptor,
   option: optionDescriptor,
   tuple: tupleDescriptor

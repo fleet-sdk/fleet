@@ -1,15 +1,9 @@
 import { assert, first, last } from "@fleet-sdk/common";
 import type { SigmaByteReader, SigmaByteWriter } from "../coders";
 import {
-  SAnyType,
   SCollType,
-  SContextType,
   SFuncType,
-  SGlobalType,
-  SHeaderType,
   SOptionType,
-  SPreHeaderType,
-  SStringType,
   STupleType,
   type SType,
   STypeVarType,
@@ -178,23 +172,23 @@ export const typeSerializer = {
         return descriptors.box;
       case descriptors.avlTree.code:
         return descriptors.avlTree;
-      case 0x61:
-        return new SAnyType();
-      case 0x65:
-        return new SContextType();
-      case 0x66:
-        return new SStringType();
-      case 0x67:
+      case descriptors.any.code:
+        return descriptors.any;
+      case descriptors.context.code:
+        return descriptors.context;
+      case descriptors.string.code:
+        return descriptors.string;
+      case descriptors.typeVar.code:
         return readTypeVar(r);
-      case 0x68:
-        return new SHeaderType();
-      case 0x69:
-        return new SPreHeaderType();
-      case 0x6a:
-        return new SGlobalType();
-      case 0x70: {
+      case descriptors.header.code:
+        return descriptors.header;
+      case descriptors.preHeader.code:
+        return descriptors.preHeader;
+      case descriptors.global.code:
+        return descriptors.global;
+      case descriptors.func.code: {
         // domain count (u8), domain types, range type, type params count (u8),
-        // type params (each one a full STypeVar, including its 0x67 type code)
+        // type params (each one a full STypeVar, including its type code)
         const domain = new Array<SType>(r.readByte());
         for (let i = 0; i < domain.length; i++) {
           domain[i] = this.deserialize(r);

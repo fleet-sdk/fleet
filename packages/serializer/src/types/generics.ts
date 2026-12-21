@@ -59,8 +59,8 @@ export class STypeVarType extends SType {
     this.#name = name;
   }
 
-  get code(): 0x67 {
-    return 0x67;
+  get code(): typeof descriptors.typeVar.code {
+    return descriptors.typeVar.code;
   }
 
   get embeddable(): boolean {
@@ -88,8 +88,8 @@ export class SFuncType extends SType {
     this.#tpeParams = tpeParams;
   }
 
-  get code(): 0x70 {
-    return 0x70;
+  get code(): typeof descriptors.func.code {
+    return descriptors.func.code;
   }
 
   get embeddable(): boolean {
