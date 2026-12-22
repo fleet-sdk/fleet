@@ -294,11 +294,11 @@ importers:
         specifier: workspace:^
         version: link:../common
       '@noble/hashes':
-        specifier: ^2.0.1
+        specifier: ^2.5.1
         version: 2.5.1
       '@scure/base':
-        specifier: ^2.0.0
-        version: 2.5.1
+        specifier: 2.3.0
+        version: 2.3.0
 
   packages/mock-chain:
     dependencies:
@@ -351,13 +351,13 @@ importers:
         specifier: workspace:^
         version: link:../serializer
       '@noble/curves':
-        specifier: ^2.0.1
+        specifier: ^2.5.1
         version: 2.5.1
       '@scure/bip32':
-        specifier: ^2.0.1
+        specifier: ^2.5.0
         version: 2.5.0
       '@scure/bip39':
-        specifier: ^2.0.1
+        specifier: ^2.5.0
         version: 2.5.0
 
   plugins/ageusd:
@@ -897,6 +897,9 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@scure/base@2.3.0':
+    resolution: {integrity: sha512-NsG6Y03tY6R5BUis4FdVtHVkur0U6FOzskgs9ZXNl78CUc9fkZ78HmENUle1nSOkCasDmbubmWD9qwB7mm4PZA==}
 
   '@scure/base@2.5.1':
     resolution: {integrity: sha512-pi38Cjk4fPUzffos11L3gf7w5WQMcY1PUG96T7FNb7OOdUxpvJaKg/SCSU/O8xaDqoJdcfDj1w3bz75wYW6fqQ==}
@@ -2681,6 +2684,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@scure/base@2.3.0': {}
 
   '@scure/base@2.5.1': {}
 

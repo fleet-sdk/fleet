@@ -23,6 +23,16 @@ describe("Construction", () => {
     expect(address.network).to.be.equal(Network.Mainnet);
   });
 
+  it("Should roundtrip P2S addresses of large ErgoTrees", () => {
+    const ergoTree = `00${"d1".repeat(3_999)}`;
+    const encoded = ErgoAddress.fromErgoTree(ergoTree).encode();
+    const decoded = ErgoAddress.decode(encoded);
+
+    expect(decoded.type).toBe(AddressType.P2S);
+    expect(decoded.ergoTree).toBe(ergoTree);
+    expect(ErgoAddress.validate(encoded)).toBe(true);
+  });
+
   it("Should construct P2SH from ErgoTree", () => {
     const ergoTree =
       "00ea02d193b4cbe4e3010e040004300e18fd53c43ebbc8b5c53f2ccf270d1bc22740eb3855463f5faed40801";
