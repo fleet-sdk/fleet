@@ -24,10 +24,6 @@ function truncated(): never {
   throw new Error("ErgoTree parsing error: unexpected end of input");
 }
 
-function assertInBounds(reader: SigmaByteReader): void {
-  if (reader.cursor > reader.bytes.length) truncated();
-}
-
 function readU8(reader: SigmaByteReader): number {
   if (reader.isEmpty) truncated();
   return reader.readByte();
@@ -35,9 +31,7 @@ function readU8(reader: SigmaByteReader): number {
 
 function readVlq(reader: SigmaByteReader): number {
   if (reader.isEmpty) truncated();
-  const value = reader.readUInt();
-  assertInBounds(reader);
-  return value;
+  return reader.readUInt();
 }
 
 function skipBytes(reader: SigmaByteReader, count: number): void {
@@ -48,7 +42,6 @@ function skipBytes(reader: SigmaByteReader, count: number): void {
 function skipType(reader: SigmaByteReader): void {
   if (reader.isEmpty) truncated();
   typeSerializer.deserialize(reader);
-  assertInBounds(reader);
 }
 
 function skipOptional(reader: SigmaByteReader, depth: number): void {
@@ -81,10 +74,9 @@ function skipTagged(reader: SigmaByteReader, tag: number, depth: number): void {
   if (tag <= LAST_CONSTANT_CODE) {
     // the tag is the first byte of the constant type
     const type = typeSerializer.deserialize(reader, tag);
-    // unit is the only type without data bytes, the readers silently return zero on empty input
+    // unit is the only type without data bytes
     if (type.code !== descriptors.unit.code && reader.isEmpty) truncated();
     dataSerializer.deserialize(type, reader);
-    assertInBounds(reader);
     return;
   }
 

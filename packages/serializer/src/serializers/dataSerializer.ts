@@ -48,8 +48,6 @@ function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
     default:
       throw new Error(`Parsing error: unexpected SigmaBoolean opcode 0x${(op | 0).toString(16)}`);
   }
-
-  assert(reader.cursor <= reader.bytes.length, "Parsing error: unexpected end of SigmaProp data.");
 }
 
 // Mirrors the JVM stypeToRType rule (sigma-state 6.0.7, CoreDataSerializer.scala:176-183,
