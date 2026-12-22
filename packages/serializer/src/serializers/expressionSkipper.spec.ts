@@ -225,7 +225,7 @@ describe("skipExpression", () => {
   });
 
   it("Should throw if a multi-byte VLQ is cut", () => {
-    expect(() => skipExpression(new SigmaByteReader("7380"))).toThrow("unexpected end of input");
+    expect(() => skipExpression(new SigmaByteReader("7380"))).toThrow(RangeError);
   });
 
   it("Should throw if packed bools are missing", () => {

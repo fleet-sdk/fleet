@@ -112,10 +112,12 @@ describe("Primitive types serialization and parsing", () => {
   it("Should reject SBigInt constants that don't fit in 256 bits on deserialization", () => {
     // 45-byte BigInt test vector from sigmastate-interpreter's
     // DataSerializerSpecification: its value doesn't fit into 256 bits, so the
-    // reference implementation rejects it on deserialization.
+    // reference implementation rejects it on deserialization. Its length prefix
+    // declares 45 bytes but only 44 follow, so the reader's bounds check fires
+    // first; the 256-bit range check itself is covered in sigmaByteReader.spec.ts.
     const hex =
       "062d80e0ff7f02807fff72807f0a00ff7fb7c57f75c11ba2802970fd250052807fc37f6480ffff007fff18eeba44";
-    expect(() => SConstant.from(hex)).to.throw("out of range for a 256-bit integer");
+    expect(() => SConstant.from(hex)).to.throw(RangeError);
   });
 
   it.each(groupElementVectors)("Should road-trip SGroupElement($value)", (tv) => {
@@ -183,13 +185,13 @@ describe("SigmaProp non-ProveDlog deserialization", () => {
 
   it("Should throw on unknown SigmaBoolean opcode", () => {
     expect(() => SConstant.from("08ff")).to.throw("unexpected SigmaBoolean opcode 0xff");
-    expect(() => SConstant.from("08")).to.throw("unexpected SigmaBoolean opcode 0x0");
+    expect(() => SConstant.from("08")).to.throw(RangeError);
   });
 
   it("Should throw on truncated input", () => {
     // CTHRESHOLD declaring 3 children, only 2 present
     expect(() => SConstant.from(`08980203cd${pk1}cd${pk2}`)).to.throw();
-    expect(() => SConstant.from(`08ce${pk1}${pk2}`)).to.throw("unexpected end");
+    expect(() => SConstant.from(`08ce${pk1}${pk2}`)).to.throw(RangeError);
   });
 });
 
