@@ -5,6 +5,7 @@ export default defineConfig({
   outDir: "./dist",
   sourcemap: true,
   clean: true,
-  dts: { resolve: true },
+  fixedExtension: false,
+  dts: { resolve: ["type-fest"] },
   format: ["esm", "cjs"]
 });
