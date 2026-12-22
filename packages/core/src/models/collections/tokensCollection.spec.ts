@@ -312,6 +312,22 @@ describe("Tokens collection", () => {
     expect(collection.minting?.name).toEqual("test_2");
   });
 
+  it("Should track the summed item when minting a token id that is already in the collection", () => {
+    const collection = new TokensCollection();
+    collection.add({ tokenId: tokenA, amount: 50n });
+    collection.add({ tokenId: tokenB, amount: 10n });
+
+    expect(collection.mint({ tokenId: tokenA, amount: 100n, name: "test" })).toBe(2);
+
+    expect(collection.toArray(tokenA)).toEqual([
+      { tokenId: tokenA, amount: 150n },
+      { tokenId: tokenB, amount: 10n }
+    ]);
+    expect(collection.minting?.tokenId).toEqual(tokenA);
+    expect(collection.minting?.amount).toEqual(150n);
+    expect(collection.minting?.name).toEqual("test");
+  });
+
   it("Should not throw when reading minting after the last token is removed", () => {
     const collection = new TokensCollection();
     collection.add({ tokenId: tokenA, amount: 50n });

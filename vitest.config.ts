@@ -7,7 +7,7 @@ export default defineConfig({
     coverage: {
       thresholds: {
         autoUpdate: true,
-        branches: 99.12,
+        branches: 99.24,
         functions: 100,
         lines: 100,
         statements: 100

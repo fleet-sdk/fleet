@@ -75,14 +75,11 @@ export class TokensCollection extends Collection<OutputToken<bigint>, OutputToke
       throw new FleetError("Only one minting token is allowed per transaction.");
     }
 
-    const previousLength = this.length;
+    // If a token with the same id already exists, the amount is summed into it and it becomes
+    // the minting item; otherwise the minting item is the newly appended one.
+    const existing = this._items.find((x) => x.tokenId === token.tokenId);
     const len = super.add({ tokenId: token.tokenId, amount: token.amount });
-    // If the amount was summed into an existing item, the minting item is that item; otherwise it is the newly appended one.
-    const item =
-      len > previousLength
-        ? this._items[len - 1]
-        : (this._items.find((x) => x.tokenId === token.tokenId) ?? this._items[len - 1]);
-    this.#minting = { item, metadata: token };
+    this.#minting = { item: existing ?? this._items[len - 1], metadata: token };
     return this.length;
   }
 
