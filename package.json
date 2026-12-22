@@ -38,7 +38,7 @@
     "open-cli": "^9.0.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
-    "sigmastate-js": "0.4.6",
+    "sigmastate-js": "0.6.3",
     "tsdown": "^0.23.11",
     "type-fest": "^6.0.3",
     "typescript": "^7.1.2",

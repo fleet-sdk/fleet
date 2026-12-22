@@ -2,7 +2,7 @@ import { type BoxCandidate, hasDuplicatesBy } from "@fleet-sdk/common";
 import { ErgoBox, SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { hex, randomBytes } from "@fleet-sdk/crypto";
 import { describe, expect, it } from "vitest";
-import { mockHeaders, mockUTxO } from "./objectMocking";
+import { mockBlockchainStateContext, mockHeaders, mockUTxO } from "./objectMocking";
 
 describe("mockUTxO()", () => {
   it("Should set default values when omitted", () => {
@@ -94,6 +94,25 @@ describe("mockHeaders()", () => {
         expect(headers[i + 1].timestamp - headers[i].timestamp).to.be.equal(120000); // 2 min
         expect(headers[i].version).to.be.equal(params.version);
       }
+    }
+  });
+});
+
+describe("mockBlockchainStateContext()", () => {
+  it("Should mock state roots with all AVL tree operations enabled", () => {
+    const context = mockBlockchainStateContext();
+    const digest = mockHeaders(1)[0].stateRoot;
+
+    expect(context.previousStateDigest).to.be.equal(digest);
+    expect(context.sigmaLastHeaders).to.have.length(10);
+
+    for (const { stateRoot } of context.sigmaLastHeaders) {
+      expect(stateRoot.digest).to.be.equal(digest);
+      expect(stateRoot.insertAllowed).to.be.true;
+      expect(stateRoot.updateAllowed).to.be.true;
+      expect(stateRoot.removeAllowed).to.be.true;
+      expect(stateRoot.keyLength).to.be.equal(32);
+      expect(stateRoot.valueLengthOpt).to.be.undefined;
     }
   });
 });

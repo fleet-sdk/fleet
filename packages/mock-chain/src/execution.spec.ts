@@ -4,7 +4,7 @@ import { regularBoxes } from "_test-vectors";
 import { describe, expect, it } from "vitest";
 import { execute } from "./execution";
 import { MockChain } from "./mockChain";
-import { mockUTxO } from "./objectMocking";
+import { mockBlockchainStateContext, mockUTxO } from "./objectMocking";
 import { KeyedMockChainParty } from "./party";
 
 describe("Transaction executor", () => {
@@ -58,5 +58,24 @@ describe("Transaction executor", () => {
     expect(bob.key).not.to.be.undefined;
     const bobKey = bob.key as ErgoHDKey;
     expect(execute(unsigned, [bobKey])).to.contain({ success: true });
+  });
+
+  // sigmastate calculates header ids by itself and rejects contexts with broken chains
+  it.each([1, 2, 3, 4])("Should execute with mocked headers of version %i", (version) => {
+    const bob = new KeyedMockChainParty(chain, "bob");
+    const unsigned = new TransactionBuilder(1032850)
+      .from(mockUTxO({ ergoTree: bob.address.ergoTree, value: 10000000n }))
+      .sendChangeTo(bob.address)
+      .payMinFee()
+      .build()
+      .toEIP12Object();
+
+    const context = mockBlockchainStateContext({
+      headers: { quantity: 10, version, fromHeight: 1032850 }
+    });
+
+    expect(execute(unsigned, [bob.key as ErgoHDKey], { context })).to.be.deep.equal({
+      success: true
+    });
   });
 });

@@ -228,8 +228,8 @@ importers:
         specifier: ^1.99.0
         version: 1.99.0
       sigmastate-js:
-        specifier: 0.4.6
-        version: 0.4.6
+        specifier: 0.6.3
+        version: 0.6.3
       tsdown:
         specifier: ^0.23.11
         version: 0.23.11(typescript@7.1.2)
@@ -273,8 +273,8 @@ importers:
         specifier: workspace:^
         version: link:../serializer
       sigmastate-js:
-        specifier: 0.4.6
-        version: 0.4.6
+        specifier: 0.6.3
+        version: 0.6.3
 
   packages/core:
     dependencies:
@@ -324,8 +324,8 @@ importers:
         specifier: ^1.1.1
         version: 1.1.1
       sigmastate-js:
-        specifier: 0.4.6
-        version: 0.4.6
+        specifier: 0.6.3
+        version: 0.6.3
 
   packages/serializer:
     dependencies:
@@ -494,9 +494,9 @@ packages:
   '@ergo-graphql/types@0.5.1':
     resolution: {integrity: sha512-VAGIBOSdK+uSn0mMWAWLF78hCLP8DzDh1hXEVLvUNkOBxg/L53SIUo9PJc9JgkhL6z09ArqdehrpAuwHJpHptg==}
 
-  '@fleet-sdk/common@0.1.3':
-    resolution: {integrity: sha512-gYEkHhgGpgIcmCL3nCw8E9zHkT2WLmR+mPdxFlUE6fwcwISURbJrP6W9mF7D5Y0ShAP5Is2w3edh7AyIc7ctIQ==}
-    engines: {node: '>=14'}
+  '@fleet-sdk/common@0.10.0':
+    resolution: {integrity: sha512-N92zENyHYhKtKxhJ6jJbWgV3PCkCGM0LYLmn6OOXNqDVbwT9UFgHOTt7eXFd9tqIhwMMPCnlffNe4c+P+CnsJA==}
+    engines: {node: '>=18'}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -528,8 +528,9 @@ packages:
     resolution: {integrity: sha512-1FShlPp+nntgIrpGmAShGLiF/hOJGFV7oP99Wckc1VQEXnt9NURZQqXwdAe9f/1lC3tbYs30ca3tiGI/Kg0wdQ==}
     engines: {node: '>= 20.19.0'}
 
-  '@noble/hashes@1.1.4':
-    resolution: {integrity: sha512-+PYsVPrTSqtVjatKt2A/Proukn2Yrz61OBThOCKErc5w2/r1Fh37vbDv0Eah7pyNltrmacjwTvdw3JoR+WE4TA==}
+  '@noble/hashes@1.8.0':
+    resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
+    engines: {node: ^14.21.3 || >=16}
 
   '@noble/hashes@2.5.0':
     resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
@@ -1980,8 +1981,8 @@ packages:
     resolution: {integrity: sha512-4XK8ZS9NKAbo8aGnU6o5GkBW6Upl8+OK8A1KreVDMAamfvZ0iq4LoVH8rHaeEPf9moVtaC4QZY5RYI+0OwiydA==}
     engines: {node: '>=10'}
 
-  sigmastate-js@0.4.6:
-    resolution: {integrity: sha512-Vo/TSFbkKrG28eiWn7EmoaBNgyabC6En6B7cKjb3z2ivBpFBMCGxUZgmKu83GgJboRvCikZ3/vvWFfbxpbloig==}
+  sigmastate-js@0.6.3:
+    resolution: {integrity: sha512-segatEHAwQh1WMJRu3U04tcH9rzFd4D36XJb162oZP7htSCXRZF0yCyxoXHfLmLbhOGS2sNraKTENtfoVpvQrw==}
 
   sisteransi@2.0.1:
     resolution: {integrity: sha512-Xeg0ma58PRiVJnAZKotI4Re8LKcjRIvle3ynYviPguyb7NVYgMqnhCf0zQxxkKj26vxL0ZPsC9cicDyRDeZbwA==}
@@ -2467,7 +2468,7 @@ snapshots:
 
   '@ergo-graphql/types@0.5.1': {}
 
-  '@fleet-sdk/common@0.1.3': {}
+  '@fleet-sdk/common@0.10.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
@@ -2501,7 +2502,7 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.5.1
 
-  '@noble/hashes@1.1.4': {}
+  '@noble/hashes@1.8.0': {}
 
   '@noble/hashes@2.5.0': {}
 
@@ -3809,12 +3810,12 @@ snapshots:
 
   sigmajs-crypto-facade@0.0.7:
     dependencies:
-      '@noble/hashes': 1.1.4
+      '@noble/hashes': 1.8.0
 
-  sigmastate-js@0.4.6:
+  sigmastate-js@0.6.3:
     dependencies:
-      '@fleet-sdk/common': 0.1.3
-      '@noble/hashes': 1.1.4
+      '@fleet-sdk/common': 0.10.0
+      '@noble/hashes': 1.8.0
       sigmajs-crypto-facade: 0.0.7
 
   sisteransi@2.0.1: {}
