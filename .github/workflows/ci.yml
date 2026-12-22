@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [20, 24]
+        node-version: [22, 24]
     steps:
       - uses: actions/checkout@v7
 
@@ -92,6 +92,12 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
+      # tsdown runs on Node.js even when started by bun
+      - name: Setup Node.js v22 for building
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - name: Build and test using bun ${{ matrix.bun-version }}
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -114,7 +120,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - name: Build using Node.js v20
+      - name: Build using Node.js v22
         uses: actions/setup-node@v7
         with:
           node-version: 22
