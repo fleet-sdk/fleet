@@ -24,7 +24,6 @@ export type AssetMetadata = {
   decimals?: number;
 };
 
-// eslint-disable-next-line @typescript-eslint/ban-types
 export type AssetMetadataMap = Map<"nanoerg" | (string & {}), AssetMetadata>;
 
 export type NonKeyedMockChainPartyOptions = {
@@ -252,7 +251,7 @@ export class MockChain {
 }
 
 function log(str: string) {
-  // biome-ignore lint/suspicious/noConsoleLog: for debugging purposes
+  // oxlint-disable-next-line no-console -- for debugging purposes
   console.log(str);
 }
 

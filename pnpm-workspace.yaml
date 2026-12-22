@@ -2,7 +2,6 @@ packages:
   - "packages/*"
   - "plugins/*"
 allowBuilds:
-  '@biomejs/biome': true
   esbuild: true
 requiredScripts:
   - build
