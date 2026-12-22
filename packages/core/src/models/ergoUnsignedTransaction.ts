@@ -11,8 +11,8 @@ import { blake2b256, hex } from "@fleet-sdk/crypto";
 import { serializeTransaction } from "@fleet-sdk/serializer";
 import { TransactionBuilder } from "../builder";
 import type { ErgoBox } from "./ergoBox";
-import type { ErgoBoxCandidate } from "./ergoBoxCandidate";
-import type { ErgoUnsignedInput } from "./ergoUnsignedInput";
+import { ErgoBoxCandidate } from "./ergoBoxCandidate";
+import { ErgoUnsignedInput } from "./ergoUnsignedInput";
 import { ErgoUnsignedTransactionChain } from "./ergoUnsignedTransactionChain";
 
 type TransactionType<T> = T extends "default" ? UnsignedTransaction : EIP12UnsignedTransaction;
@@ -28,8 +28,6 @@ export class ErgoUnsignedTransaction {
   readonly #outputCandidates: ErgoBoxCandidate[];
 
   #child?: ErgoUnsignedTransaction;
-  #outputs?: ErgoBox[];
-  #change?: ErgoBox[];
   #id?: string;
   #builder?: TransactionBuilder;
 
@@ -39,9 +37,9 @@ export class ErgoUnsignedTransaction {
     outputs: ErgoBoxCandidate[],
     builder?: TransactionBuilder
   ) {
-    this.#inputs = inputs;
-    this.#dataInputs = dataInputs;
-    this.#outputCandidates = outputs;
+    this.#inputs = inputs.map(copyInput);
+    this.#dataInputs = dataInputs.map(copyInput);
+    this.#outputCandidates = outputs.map(copyCandidate);
     this.#builder = builder;
   }
 
@@ -54,33 +52,25 @@ export class ErgoUnsignedTransaction {
   }
 
   get inputs(): ErgoUnsignedInput[] {
-    return this.#inputs;
+    return this.#inputs.map(copyInput);
   }
 
   get dataInputs(): ErgoUnsignedInput[] {
-    return this.#dataInputs;
+    return this.#dataInputs.map(copyInput);
   }
 
   get outputs(): ErgoBox[] {
-    if (!this.#outputs) {
-      this.#outputs = this.#outputCandidates.map((x, i) => x.toBox(this.id, i));
-    }
-
-    return this.#outputs;
+    return this.#outputCandidates.map((box, index) => copyCandidate(box).toBox(this.id, index));
   }
 
   get change(): ErgoBox[] {
-    if (!this.#change) {
-      this.#change = this.outputs.filter((x) => x.change);
-    }
-
-    return this.#change;
+    return this.outputs.filter((box) => box.change);
   }
 
   get burning(): BoxSummary {
-    const diff = utxoDiff(utxoSum(this.inputs), utxoSum(this.#outputCandidates));
+    const diff = utxoDiff(utxoSum(this.#inputs), utxoSum(this.#outputCandidates));
     if (diff.tokens.length > 0) {
-      diff.tokens = diff.tokens.filter((x) => x.tokenId !== this.inputs[0].boxId);
+      diff.tokens = diff.tokens.filter((x) => x.tokenId !== this.#inputs[0]?.boxId);
     }
 
     return diff;
@@ -118,7 +108,7 @@ export class ErgoUnsignedTransaction {
     return {
       inputs: this.inputs.map((input) => input.toPlainObject(type ?? "minimal")),
       dataInputs: this.dataInputs.map((input) => input.toDataInputPlainObject(type ?? "minimal")),
-      outputs: this.#outputCandidates.map((output) => output.toPlainObject())
+      outputs: this.#outputCandidates.map((output) => copyCandidate(output).toPlainObject())
     } as TransactionType<T>;
   }
 
@@ -128,9 +118,27 @@ export class ErgoUnsignedTransaction {
 
   toBytes(): Uint8Array {
     return serializeTransaction({
-      inputs: this.inputs,
-      dataInputs: this.dataInputs,
+      inputs: this.#inputs,
+      dataInputs: this.#dataInputs,
       outputs: this.#outputCandidates
     }).toBytes();
   }
+}
+
+function copyInput(input: ErgoUnsignedInput): ErgoUnsignedInput {
+  const box = input.toPlainObject("EIP-12");
+  const copy = new ErgoUnsignedInput({
+    ...box,
+    additionalRegisters: { ...box.additionalRegisters }
+  });
+  const flags = input.toCandidate().flags;
+  if (flags) copy.toCandidate().flags = { ...flags };
+  return copy;
+}
+
+function copyCandidate(box: ErgoBoxCandidate): ErgoBoxCandidate {
+  return new ErgoBoxCandidate(
+    { ...box, additionalRegisters: { ...box.additionalRegisters } },
+    box.flags && { ...box.flags }
+  );
 }

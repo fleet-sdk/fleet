@@ -34,13 +34,13 @@
     "@fleet-sdk/core": "workspace:^",
     "@fleet-sdk/crypto": "workspace:^",
     "@fleet-sdk/serializer": "workspace:^",
-    "sigmastate-js": "0.4.6"
+    "sigmastate-js": "0.6.3"
   },
   "scripts": {
     "build": "tsdown --config ../../tsdown.config.ts"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "files": [
     "dist",
