@@ -89,7 +89,7 @@ describe("Transaction signing", () => {
     expect(verify_signature(addr, txBytes, proof)).to.be.true;
   });
 
-  it("Should determine key from registers", async () => {
+  it("Should require explicit assignment for a register-based script", async () => {
     // generate keys
     const rootKey = await ErgoHDKey.fromMnemonic(generateMnemonic());
     const child1 = rootKey.deriveChild(1);
@@ -113,7 +113,8 @@ describe("Transaction signing", () => {
 
     // sign
     const prover = new Prover();
-    const signedTx = prover.signTransaction(unsignedTx, [rootKey, child1]);
+    expect(() => prover.signTransaction(unsignedTx, [rootKey, child1])).to.throw();
+    const signedTx = prover.signTransaction(unsignedTx, { 0: child1 });
 
     // verify
     const proof = toBytes(signedTx.inputs[0].spendingProof?.proofBytes);
@@ -313,6 +314,28 @@ describe("Transaction signing", () => {
     expect(() => prover.signTransaction(unsignedTx, [child1, child2])).to.throw(
       "Unable to find the corresponding secret for the input 0:"
     );
+    expect(() => prover.signTransaction(unsignedTx, [child1])).to.throw(
+      "Unable to find the corresponding secret for the input 0:"
+    );
+  });
+
+  it("Should match uppercase P2PK ErgoTree hex via automatic lookup", async () => {
+    const rootKey = await ErgoHDKey.fromMnemonic(generateMnemonic());
+    const input = mockUTxO({
+      value: 1_000_000_000n,
+      ergoTree: rootKey.address.ergoTree.toUpperCase()
+    });
+    const unsignedTx = new TransactionBuilder(height)
+      .from(input)
+      .to(new OutputBuilder(10_000_000n, externalAddress))
+      .sendChangeTo(rootKey.address)
+      .payMinFee()
+      .build();
+
+    const prover = new Prover();
+    const signedTx = prover.signTransaction(unsignedTx, [rootKey]);
+    const proof = toBytes(signedTx.inputs[0].spendingProof?.proofBytes);
+    expect(prover.verify(unsignedTx, proof, rootKey)).to.be.true;
   });
 
   it("Should sign a transaction with a single secret and a multiple inputs", async () => {

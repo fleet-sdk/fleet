@@ -4,7 +4,6 @@ import {
   type BoxCandidate,
   type EIP12UnsignedInput,
   type EIP12UnsignedTransaction,
-  type NonMandatoryRegisters,
   type SignedTransaction,
   isHex,
   some
@@ -15,8 +14,8 @@ import { serializeBox, serializeTransaction } from "@fleet-sdk/serializer";
 import type { ErgoHDKey } from "../ergoHDKey";
 import { sign, verify } from "./proveDLogProtocol";
 
-type RKey = keyof NonMandatoryRegisters;
 export type UnsignedTransaction = EIP12UnsignedTransaction | ErgoUnsignedTransaction;
+/** Index entries assign the DLog secret explicitly after script reduction. Array lookup supports P2PK. */
 export type KeyMap = Record<number, ErgoHDKey> & { _?: ErgoHDKey[] };
 
 export type Message =
@@ -97,7 +96,7 @@ function buildKeyMapper(keys: ErgoHDKey[] | KeyMap) {
   // cache encoded public keys
   const keyMap = isKeyMap(keys) ? keys._ : keys;
   if (some(keyMap)) {
-    for (const key of keyMap) pskMap.set(hex.encode(key.publicKey), key);
+    for (const key of keyMap) pskMap.set(key.address.ergoTree, key);
   }
 
   return (input: EIP12UnsignedInput, index: number): ErgoHDKey => {
@@ -106,12 +105,8 @@ function buildKeyMapper(keys: ErgoHDKey[] | KeyMap) {
       if (secret) return secret;
     }
 
-    if (pskMap.size === 1) return pskMap.values().next().value as ErgoHDKey;
-
-    for (const pk of pskMap.keys()) {
-      // try to determine the secret key from the input by checking the ErgoTree and Registers
-      if (includesPubKey(input, pk)) return pskMap.get(pk) as ErgoHDKey;
-    }
+    const key = pskMap.get(input.ergoTree.toLowerCase());
+    if (key) return key;
 
     throw new Error(
       `Unable to find the corresponding secret for the input ${input.index}:${input.boxId}`
@@ -121,16 +116,6 @@ function buildKeyMapper(keys: ErgoHDKey[] | KeyMap) {
 
 function isKeyMap(keys: ErgoHDKey[] | KeyMap): keys is KeyMap {
   return !Array.isArray(keys);
-}
-
-function includesPubKey(
-  { ergoTree, additionalRegisters: registers }: EIP12UnsignedInput,
-  pubKey: string
-): boolean {
-  return (
-    ergoTree.includes(pubKey) ||
-    (registers && Object.keys(registers).some((k) => registers[k as RKey]?.includes(pubKey)))
-  );
 }
 
 export function generateProof(message: Uint8Array, key: ErgoHDKey): Uint8Array {
