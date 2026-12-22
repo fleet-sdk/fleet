@@ -100,6 +100,17 @@ describe("Unsigned input object conversion", () => {
       });
     }
   });
+
+  it("Should detach extension objects returned by toPlainObject", () => {
+    const input = new ErgoUnsignedInput(regularBoxes[0]).setContextExtension({ 0: "0402" });
+    const minimal = input.toPlainObject("minimal");
+    const eip12 = input.toPlainObject("EIP-12");
+
+    minimal.extension[0] = "0404";
+    eip12.extension[0] = "0406";
+
+    expect(input.extension).toEqual({ 0: "0402" });
+  });
 });
 
 describe("Unsigned data input object conversion", () => {
