@@ -53,7 +53,7 @@
     "@scure/bip39": "^2.0.1"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "files": [
     "dist",

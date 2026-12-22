@@ -21,12 +21,12 @@ import {
 } from "@fleet-sdk/common";
 import { DuplicateInputSelectionError } from "../../errors/duplicateInputSelectionError";
 import { InsufficientInputs } from "../../errors/insufficientInputs";
-import type { ISelectionStrategy } from "./strategies/ISelectionStrategy";
 import { AccumulativeSelectionStrategy } from "./strategies/accumulativeSelectionStrategy";
 import {
   CustomSelectionStrategy,
   type SelectorFunction
 } from "./strategies/customSelectionStrategy";
+import type { ISelectionStrategy } from "./strategies/ISelectionStrategy";
 
 export type SelectionTarget = {
   nanoErgs?: bigint;

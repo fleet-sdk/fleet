@@ -76,11 +76,7 @@ export class Prover implements ISigmaProver {
         inputs: message.inputs.map((input) => ({
           ...input,
           spendingProof: undefined, // remove spendingProof from inputs
-          extension:
-            "extension" in input
-              ? input.extension
-              : /* v8 ignore next */
-                (input.spendingProof?.extension ?? {})
+          extension: "extension" in input ? input.extension : (input.spendingProof?.extension ?? {})
         }))
       }).toBytes();
     }

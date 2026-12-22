@@ -54,6 +54,6 @@
     "sigmastate-js": "0.4.6"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   }
 }
