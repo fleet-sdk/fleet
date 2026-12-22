@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
+    // files share module state within a worker, so tests must clean up any global state or mocks
+    isolate: false,
     coverage: {
       thresholds: {
         autoUpdate: true,

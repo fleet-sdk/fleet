@@ -37,8 +37,8 @@
   },
   "dependencies": {
     "@fleet-sdk/common": "workspace:^",
-    "@noble/hashes": "^2.0.1",
-    "@scure/base": "^2.0.0"
+    "@noble/hashes": "^2.5.1",
+    "@scure/base": "2.3.0"
   },
   "files": [
     "dist",
