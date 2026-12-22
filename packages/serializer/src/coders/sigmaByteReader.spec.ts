@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_I256, MIN_I256 } from "./numRanges";
 import { SigmaByteReader } from "./sigmaByteReader";
 
 const u8a = (bytes: number[]) => new Uint8Array(bytes);
@@ -71,6 +72,69 @@ describe("Sigma byte reader", () => {
     expect(new SigmaByteReader(u8a([0x7f])).readBool()).toBe(true);
     expect(new SigmaByteReader(u8a([0x80])).readBool()).toBe(true);
     expect(new SigmaByteReader(u8a([0xff])).readBool()).toBe(true);
+  });
+
+  it("should throw when reading a byte past the end of the input", () => {
+    const reader = new SigmaByteReader(u8a([0x01]));
+
+    expect(reader.readByte()).toBe(0x01);
+    expect(() => reader.readByte()).toThrow(RangeError);
+    expect(() => new SigmaByteReader(u8a([])).readByte()).toThrow(RangeError);
+  });
+
+  it("should throw when reading more bytes than remain", () => {
+    const reader = new SigmaByteReader(u8a([0x01, 0x02, 0x03]));
+
+    expect(reader.readBytes(2)).toEqual(u8a([0x01, 0x02]));
+    expect(() => reader.readBytes(2)).toThrow(RangeError);
+    expect(reader.readBytes(1)).toEqual(u8a([0x03])); // exact remainder still works
+    expect(() => reader.readBytes(1)).toThrow(RangeError);
+    expect(() => reader.readBytes(-1)).toThrow(RangeError);
+  });
+
+  it("should throw when reading bits past the end of the input", () => {
+    const reader = new SigmaByteReader(u8a([0xff]));
+
+    expect(reader.readBits(8)).toEqual([true, true, true, true, true, true, true, true]);
+    expect(() => reader.readBits(1)).toThrow(RangeError);
+    expect(() => new SigmaByteReader(u8a([0xff])).readBits(9)).toThrow(RangeError);
+  });
+
+  it("should throw on a VLQ truncated with the continuation bit set", () => {
+    expect(() => new SigmaByteReader(u8a([0x80])).readUInt()).toThrow(RangeError);
+    expect(() => new SigmaByteReader(u8a([0x80])).readBigUInt()).toThrow(RangeError);
+    expect(() => new SigmaByteReader(u8a([0xff, 0xff])).readUInt()).toThrow(RangeError);
+  });
+
+  it("should throw when a length-prefixed field is truncated", () => {
+    // SLong header is not involved here: readI256 reads a VLQ length (5) and then
+    // expects 5 bytes, but only 2 remain.
+    const reader = new SigmaByteReader(u8a([0x05, 0x01, 0x02]));
+    expect(() => reader.readI256()).toThrow(RangeError);
+  });
+
+  it("should read boundary BigInt values", () => {
+    // MAX_I256: VLQ length 32 + 0x7fff…ff
+    const maxReader = new SigmaByteReader(u8a([0x20, 0x7f, ...new Array(31).fill(0xff)]));
+    expect(maxReader.readI256()).toBe(MAX_I256);
+
+    // MIN_I256: VLQ length 32 + 0x8000…00
+    const minReader = new SigmaByteReader(u8a([0x20, 0x80, ...new Array(31).fill(0x00)]));
+    expect(minReader.readI256()).toBe(MIN_I256);
+  });
+
+  it("should reject BigInt values that don't fit in 256 bits", () => {
+    const i256Err = "out of range for a 256-bit integer";
+
+    // MAX_I256 + 1 (2^255): VLQ length 33 + 0x008000…00
+    const overMaxReader = new SigmaByteReader(u8a([0x21, 0x00, 0x80, ...new Array(31).fill(0x00)]));
+    expect(() => overMaxReader.readI256()).to.throw(i256Err);
+
+    // MIN_I256 - 1 (-2^255 - 1): VLQ length 33 + 0xff7fff…ff
+    const underMinReader = new SigmaByteReader(
+      u8a([0x21, 0xff, 0x7f, ...new Array(31).fill(0xff)])
+    );
+    expect(() => underMinReader.readI256()).to.throw(i256Err);
   });
 
   it("should read remaining bytes", () => {
