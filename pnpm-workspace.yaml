@@ -4,3 +4,7 @@ packages:
 allowBuilds:
   '@biomejs/biome': true
   esbuild: true
+requiredScripts:
+  - build
+overrides:
+  "tmp@<=0.2.3": ">=0.2.4"
