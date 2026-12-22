@@ -1,6 +1,7 @@
 export const MIN_U8 = 0x00;
 export const MAX_U8 = 0xff;
 
+export const MAX_U32 = 0xffffffff;
 export const MAX_U64 = BigInt("0xffffffffffffffff");
 
 export const MIN_I8 = -0x80;
