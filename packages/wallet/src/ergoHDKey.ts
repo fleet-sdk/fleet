@@ -116,8 +116,23 @@ export class ErgoHDKey {
       return new ErgoHDKey(keyOrOptions);
     }
 
-    const xKey = isHex(keyOrOptions) ? base58check.encode(hex.decode(keyOrOptions)) : keyOrOptions;
-    return new ErgoHDKey(HDKey.fromExtendedKey(xKey));
+    const raw = isHex(keyOrOptions);
+    const payload = raw ? hex.decode(keyOrOptions) : base58check.decode(keyOrOptions);
+    try {
+      if (payload.length !== 78) throw new RangeError("Invalid extended key length.");
+      const version = new DataView(
+        payload.buffer,
+        payload.byteOffset,
+        payload.byteLength
+      ).getUint32(0);
+      const testnet = { public: 0x043587cf, private: 0x04358394 };
+      const versions =
+        version === testnet.public || version === testnet.private ? testnet : undefined;
+      const encoded = raw ? base58check.encode(payload) : keyOrOptions;
+      return new ErgoHDKey(HDKey.fromExtendedKey(encoded, versions));
+    } finally {
+      payload.fill(0);
+    }
   }
 
   deriveChild(index: number): ErgoHDKey {
