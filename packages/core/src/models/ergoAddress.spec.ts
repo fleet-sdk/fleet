@@ -24,7 +24,7 @@ describe("Construction", () => {
   });
 
   it("Should roundtrip P2S addresses of large ErgoTrees", () => {
-    const ergoTree = `00${"d1".repeat(3_999)}`;
+    const ergoTree = `00${"d1".repeat(4_095)}`; // 4096 bytes, the ErgoTree size limit
     const encoded = ErgoAddress.fromErgoTree(ergoTree).encode();
     const decoded = ErgoAddress.decode(encoded);
 

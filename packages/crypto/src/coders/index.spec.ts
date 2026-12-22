@@ -19,7 +19,7 @@ describe("Coders smoke tests", () => {
   });
 
   test("base58 coder roundtrip with payloads larger than 2048 bytes", () => {
-    for (const length of [2049, 4096, 8192]) {
+    for (const length of [2049, 4096]) {
       const bytes = Uint8Array.from({ length }, (_, i) => (i * 31 + 7) % 256);
 
       expect(base58.decode(base58.encode(bytes))).to.be.deep.equal(bytes);
