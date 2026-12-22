@@ -403,3 +403,14 @@ describe("JSON object construction", () => {
     expect(tree.constants.map((c) => c.data)).to.deep.equal([3, 2, 3]);
   });
 });
+
+describe("Coll item-type parse-time rejection", () => {
+  it("rejects a tree with a segregated Coll[T] constant", () => {
+    // SANTA vector: vectors/wire/v5/authored/ErgoTree.stypeToRType_sites.json
+    // (santa repo, commit 990350f7a4023462d006391e6dfda74f9b2ba728),
+    // entry stypetortype-seg-collt-empty-sized-v0#11 — JVM: errored
+    const tree = new ErgoTree("180d010c67015400d193b173000400");
+
+    expect(() => tree.constants).toThrowError(/Parsing error: Coll element type/);
+  });
+});

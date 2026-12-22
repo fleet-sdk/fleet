@@ -99,3 +99,14 @@ describe("readErgoTree", () => {
     expect(() => read("00ff", "")).toThrow();
   });
 });
+
+describe("readErgoTree: Coll item-type rejection", () => {
+  it("rejects an unsized tree with an inline Coll[T] constant", () => {
+    // SANTA vector: vectors/wire/v5/authored/ErgoTree.stypeToRType_sites.json
+    // (santa repo, commit 990350f7a4023462d006391e6dfda74f9b2ba728),
+    // entry stypetortype-collt-empty-unsized-v0#3 — JVM: errored
+    expect(() => readErgoTree(new SigmaByteReader("00d193b10c670154000400"))).toThrowError(
+      /Parsing error: Coll element type/
+    );
+  });
+});
