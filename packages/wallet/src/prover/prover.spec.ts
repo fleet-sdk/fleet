@@ -451,6 +451,15 @@ describe("Transaction proof verification", () => {
     expect(prover.verify(signedTx, proof, rootKey)).to.be.true;
   });
 
+  it("Should verify from SignedTransaction without spending proofs", () => {
+    const prover = new Prover();
+    const proof = signedTx.inputs[0].spendingProof?.proofBytes ?? "";
+    const inputs = signedTx.inputs.map(({ boxId }) => ({ boxId, spendingProof: null }));
+
+    // missing extensions should be handled as empty ones
+    expect(prover.verify({ ...signedTx, inputs }, proof, rootKey)).to.be.true;
+  });
+
   it("Should verify from ErgoUnsignedTransaction", () => {
     const prover = new Prover();
     const proof = signedTx.inputs[0].spendingProof?.proofBytes ?? "";
