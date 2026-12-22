@@ -10,7 +10,7 @@
     "test": "run-s test:*",
     "watch:unit": "vitest --no-coverage --reporter=dot",
     "watch:types": "vitest typecheck --reporter=dot",
-    "ci:publish": "pnpm clear && pnpm -r build && changeset publish --provenance",
+    "ci:publish": "pnpm clear && pnpm -r build && changeset publish",
     "fix:format": "biome check --formatter-enabled=true --organize-imports-enabled=true --write",
     "fix:lint": "biome lint --write",
     "test:lint": "biome lint",
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
-    "@changesets/cli": "^2.31.1",
+    "@changesets/cli": "^3.2.0",
     "@edge-runtime/vm": "^5.0.0",
     "@fleet-sdk/common": "workspace:^",
     "@fleet-sdk/crypto": "workspace:^",
