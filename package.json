@@ -41,8 +41,7 @@
     "sigmastate-js": "0.4.6",
     "tsdown": "^0.23.11",
     "type-fest": "^6.0.3",
-    "typescript": "^6.0.3",
-    "vite-tsconfig-paths": "^6.1.1",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.12"
   },
   "engines": {
