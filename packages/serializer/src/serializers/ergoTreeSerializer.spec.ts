@@ -68,7 +68,7 @@ describe("readErgoTree", () => {
     expect(hex.encode(reader.readRemainingBytes())).toBe(TRAILING);
   });
 
-  it("falls back to the generic path if the P2PK prefix has an invalid public key", () => {
+  it("handles unsegregated trees that are not P2PK", () => {
     // header 0x00 + BoolToSigmaProp(TrueLeaf) is not a P2PK
     const { tree, reader } = read("00d17f");
 

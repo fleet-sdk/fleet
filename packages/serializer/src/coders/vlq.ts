@@ -107,19 +107,17 @@ export function readBigVLQ(reader: SigmaByteReader): bigint {
 
   let value = _0n;
   let shift = _0n;
-  let byteCount = 0;
   let lower7bits: bigint;
 
   do {
     lower7bits = BigInt(reader.readByte());
-    byteCount++;
     value |= (lower7bits & _127n) << shift;
     shift += _7n;
 
     // The reference `getULong` reads at most 10 bytes (shifts 0..63) and
     // returns a 64-bit value: longer encodings are an error there, and a
     // 10-byte encoding whose value exceeds 2^64 - 1 does not round-trip.
-    if (byteCount > 10 || value > MAX_U64) {
+    if (shift > 70n || value > MAX_U64) {
       throw new RangeError(`Value ${value} is out of range for an unsigned 64-bit integer`);
     }
   } while ((lower7bits & _128n) !== _0n);

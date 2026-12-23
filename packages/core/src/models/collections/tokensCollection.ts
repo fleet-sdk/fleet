@@ -132,6 +132,20 @@ export class TokensCollection extends Collection<OutputToken<bigint>, OutputToke
     return this.length;
   }
 
+  clone(): TokensCollection {
+    const copy = new TokensCollection();
+    for (const item of this._items) {
+      const copiedItem = { ...item };
+      copy._items.push(copiedItem);
+
+      if (item === this.#minting?.item) {
+        copy.#minting = { item: copiedItem, metadata: this.#minting.metadata };
+      }
+    }
+
+    return copy;
+  }
+
   contains(tokenId: string): boolean {
     return this._items.some((x) => x.tokenId === tokenId);
   }

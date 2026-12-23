@@ -15,16 +15,15 @@ import {
   areRegistersDenselyPacked,
   ensureBigInt,
   isDefined,
-  isEmpty,
   isHex,
   isUndefined
 } from "@fleet-sdk/common";
-import { utf8 } from "@fleet-sdk/crypto";
-import { SByte, SColl, type SConstant, estimateBoxSize } from "@fleet-sdk/serializer";
+import { type SConstant, estimateBoxSize } from "@fleet-sdk/serializer";
 import { InvalidRegistersPacking, UndefinedCreationHeight } from "../errors";
 import { ErgoAddress, type ErgoBox, ErgoTree, type ErgoUnsignedInput } from "../models";
 import { type TokenAddOptions, TokensCollection } from "../models/collections/tokensCollection";
 import { ErgoBoxCandidate } from "../models/ergoBoxCandidate";
+import { setDefaultMintingRegisters } from "./mintingRegisters";
 
 export const BOX_VALUE_PER_BYTE = BigInt(360);
 export const SAFE_MIN_BOX_VALUE = BigInt(1000000);
@@ -42,7 +41,7 @@ const DUMB_TOKEN_ID = "000000000000000000000000000000000000000000000000000000000
 
 export class OutputBuilder {
   readonly #address: ErgoAddress;
-  readonly #tokens: TokensCollection;
+  #tokens: TokensCollection;
   #value!: bigint;
   #valueEstimator?: BoxValueEstimationCallback;
   #creationHeight?: number;
@@ -194,16 +193,7 @@ export class OutputBuilder {
       .setAdditionalRegisters(this.#registers)
       .setFlags(this.#flags);
 
-    const minting = this.minting;
-    let minted = false;
-    for (const token of this.#tokens) {
-      if (minting && !minted && token.tokenId === minting.tokenId) {
-        copy.#tokens.mint(minting);
-        minted = true;
-      } else {
-        copy.#tokens.add(token as TokenAmount<bigint>, { sum: false });
-      }
-    }
+    copy.#tokens = this.#tokens.clone();
 
     return copy;
   }
@@ -211,25 +201,14 @@ export class OutputBuilder {
   build(transactionInputs?: UnsignedInput[] | Box<Amount>[]): ErgoBoxCandidate {
     if (!areRegistersDenselyPacked(this.#registers)) throw new InvalidRegistersPacking();
 
-    let tokens: TokenAmount<bigint>[];
-    if (this.minting) {
-      if (this.minting.amount <= _0n) {
-        throw new Error("A minted token must have a positive amount.");
-      }
-
-      const mintingTokenId = transactionInputs ? transactionInputs[0]?.boxId : undefined;
-      tokens = this.assets.toArray(mintingTokenId).filter((x) => x.amount > _0n);
-
-      if (isEmpty(this.additionalRegisters)) {
-        this.setAdditionalRegisters({
-          R4: SColl(SByte, utf8.decode(this.minting.name || "")),
-          R5: SColl(SByte, utf8.decode(this.minting.description || "")),
-          R6: SColl(SByte, utf8.decode(this.minting.decimals?.toString() || "0"))
-        });
-      }
-    } else {
-      tokens = this.assets.toArray().filter((x) => x.amount > _0n);
+    const minting = this.minting;
+    if (minting && minting.amount <= _0n) {
+      throw new Error("A minted token must have a positive amount.");
     }
+
+    const tokens = this.assets.toArray(transactionInputs?.[0]?.boxId).filter((x) => x.amount > _0n);
+
+    setDefaultMintingRegisters(this);
 
     if (isUndefined(this.creationHeight)) throw new UndefinedCreationHeight();
 

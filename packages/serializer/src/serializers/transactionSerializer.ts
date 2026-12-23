@@ -101,35 +101,28 @@ function getDistinctTokenIds(outputs: readonly BoxCandidate<Amount>[]) {
 
 export function deserializeTransaction<T extends Transaction>(input: ByteInput): T {
   const reader = new SigmaByteReader(input);
-  const unsignedWriter = new SigmaByteWriter(reader.bytes.length);
+  const rawInputs = reader.readArray(readRawInput);
+  const signed = rawInputs.some((input) => input.proofBytes !== "");
+  const inputs = rawInputs.map((input) => {
+    const { boxId, proofBytes } = input;
+    const extension = Object.fromEntries(input.extension);
+    return signed ? { boxId, spendingProof: { proofBytes, extension } } : { boxId, extension };
+  });
 
-  const inputCount = reader.readUInt();
-  unsignedWriter.writeUInt(inputCount);
+  // The id is computed over the unsigned transaction, i.e. with empty proofs
+  const unsignedBytes = new SigmaByteWriter(reader.bytes.length)
+    .writeArray(rawInputs, (w, input) =>
+      w
+        .writeHex(input.boxId)
+        .write(0)
+        .writeU8PrefixedArray([...input.extension], (w, [key, value]) =>
+          w.write(key).writeHex(value)
+        )
+    )
+    .writeBytes(reader.bytes.subarray(reader.cursor))
+    .toBytes();
+  const id = hex.encode(blake2b256(unsignedBytes));
 
-  const parsedInputs: Array<{
-    boxId: string;
-    proofBytes: string | null;
-    extension: Record<string, string>;
-  }> = new Array(inputCount);
-  let hasAnyProof = false;
-
-  for (let i = 0; i < inputCount; i++) {
-    const parsed = readRawInput(reader, unsignedWriter);
-    if (parsed.proofBytes !== null) hasAnyProof = true;
-    parsedInputs[i] = parsed;
-  }
-
-  const inputs: Array<SignedInput | UnsignedInput> = parsedInputs.map((p) =>
-    hasAnyProof
-      ? {
-          boxId: p.boxId,
-          spendingProof: { proofBytes: p.proofBytes ?? "", extension: p.extension }
-        }
-      : { boxId: p.boxId, extension: p.extension }
-  );
-
-  unsignedWriter.writeBytes(reader.bytes.subarray(reader.cursor));
-  const id = hex.encode(blake2b256(unsignedWriter.toBytes()));
   const dataInputs = reader.readArray((r) => ({ boxId: hex.encode(r.readBytes(32)) }));
   const tokenIds = reader.readArray((r) => hex.encode(r.readBytes(32)));
   const outputs = reader.readArray((r, i) => deserializeEmbeddedBox(r, tokenIds, id, i));
@@ -145,15 +138,11 @@ export function deserializeTransaction<T extends Transaction>(input: ByteInput):
   } as T;
 }
 
-function readRawInput(
-  reader: SigmaByteReader,
-  unsignedWriter: SigmaByteWriter
-): { boxId: string; proofBytes: string | null; extension: Record<string, string> } {
-  const boxIdBytes = reader.readBytes(32);
-  const boxId = hex.encode(boxIdBytes);
+type RawInput = { boxId: string; proofBytes: string; extension: Map<number, string> };
 
-  const proofLength = reader.readUInt();
-  const proofBytes = proofLength > 0 ? hex.encode(reader.readBytes(proofLength)) : null;
+function readRawInput(reader: SigmaByteReader): RawInput {
+  const boxId = hex.encode(reader.readBytes(32));
+  const proofBytes = hex.encode(reader.readBytes(reader.readUInt()));
 
   const extensionLength = reader.readI8();
   if (extensionLength < 0) {
@@ -171,10 +160,5 @@ function readRawInput(
     extension.set(key, SConstant.from(reader).toHex());
   }
 
-  unsignedWriter
-    .writeBytes(boxIdBytes)
-    .write(0)
-    .writeU8PrefixedArray([...extension], (w, [key, value]) => w.write(key).writeHex(value));
-
-  return { boxId, proofBytes, extension: Object.fromEntries(extension) };
+  return { boxId, proofBytes, extension };
 }

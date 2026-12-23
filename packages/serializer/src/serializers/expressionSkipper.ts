@@ -34,7 +34,7 @@ function readVlq(reader: SigmaByteReader): number {
   return reader.readUInt();
 }
 
-function skipBytes(reader: SigmaByteReader, count: number): void {
+export function skipBytes(reader: SigmaByteReader, count: number): void {
   if (reader.cursor + count > reader.bytes.length) truncated();
   reader.readBytes(count);
 }

@@ -1,4 +1,5 @@
 import { assert, first, last } from "@fleet-sdk/common";
+import { utf8 } from "@fleet-sdk/crypto";
 import type { SigmaByteReader, SigmaByteWriter } from "../coders";
 import {
   SCollType,
@@ -19,7 +20,7 @@ import {
 
 function readTypeVar(r: SigmaByteReader): STypeVarType {
   const len = r.readByte();
-  return new STypeVarType(new TextDecoder().decode(r.readBytes(len)));
+  return new STypeVarType(utf8.encode(r.readBytes(len)));
 }
 
 export const typeSerializer = {
@@ -107,29 +108,23 @@ export const typeSerializer = {
       const ctorCode = Math.floor(byte / PRIMITIVE_TYPE_RANGE);
       const embdCode = Math.floor(byte % PRIMITIVE_TYPE_RANGE);
 
+      const readInner = () => (embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode));
+
       switch (ctorCode) {
         case constructorCode.embeddable: {
           return getPrimitiveType(embdCode);
         }
         case constructorCode.simpleColl: {
-          const internal = embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode);
-
-          return new SCollType(internal);
+          return new SCollType(readInner());
         }
         case constructorCode.nestedColl: {
-          const internal = embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode);
-
-          return new SCollType(new SCollType(internal));
+          return new SCollType(new SCollType(readInner()));
         }
         case constructorCode.option: {
-          const internal = embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode);
-
-          return new SOptionType(internal);
+          return new SOptionType(readInner());
         }
         case constructorCode.optionCollection: {
-          const internal = embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode);
-
-          return new SOptionType(new SCollType(internal));
+          return new SOptionType(new SCollType(readInner()));
         }
         case constructorCode.pairOne: {
           const internal =
@@ -161,13 +156,7 @@ export const typeSerializer = {
     switch (byte) {
       case descriptors.tuple.genericTupleTypeCode: {
         // SigmaState only enforces the minimum of 2 items when writing
-        const len = r.readByte();
-        const wrapped = new Array<SType>(len);
-        for (let i = 0; i < len; i++) {
-          wrapped[i] = this.deserialize(r);
-        }
-
-        return new STupleType(wrapped);
+        return new STupleType(r.readU8PrefixedArray((r) => this.deserialize(r)));
       }
       case descriptors.unit.code:
         return descriptors.unit;
@@ -192,21 +181,17 @@ export const typeSerializer = {
       case descriptors.func.code: {
         // domain count (u8), domain types, range type, type params count (u8),
         // type params (each one a full STypeVar, including its type code)
-        const domain = new Array<SType>(r.readByte());
-        for (let i = 0; i < domain.length; i++) {
-          domain[i] = this.deserialize(r);
-        }
-
+        const domain = r.readU8PrefixedArray((r) => this.deserialize(r));
         const range = this.deserialize(r);
-        const tpeParams = new Array<STypeVarType>(r.readByte());
-        for (let i = 0; i < tpeParams.length; i++) {
+        const tpeParams = r.readU8PrefixedArray((r) => {
           const param = this.deserialize(r);
           assert(
             param instanceof STypeVarType,
             "Parsing Error: SFunc type params must be STypeVar"
           );
-          tpeParams[i] = param;
-        }
+
+          return param;
+        });
 
         return new SFuncType(domain, range, tpeParams);
       }

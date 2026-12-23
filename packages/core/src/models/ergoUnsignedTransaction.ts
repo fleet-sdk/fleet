@@ -106,9 +106,9 @@ export class ErgoUnsignedTransaction {
   toPlainObject<T extends PlainObjectType>(type: T): TransactionType<T>;
   toPlainObject<T extends PlainObjectType>(type?: T): TransactionType<T> {
     return {
-      inputs: this.inputs.map((input) => input.toPlainObject(type ?? "minimal")),
-      dataInputs: this.dataInputs.map((input) => input.toDataInputPlainObject(type ?? "minimal")),
-      outputs: this.#outputCandidates.map((output) => copyCandidate(output).toPlainObject())
+      inputs: this.#inputs.map((input) => input.toPlainObject(type ?? "minimal")),
+      dataInputs: this.#dataInputs.map((input) => input.toDataInputPlainObject(type ?? "minimal")),
+      outputs: this.#outputCandidates.map((output) => output.toPlainObject())
     } as TransactionType<T>;
   }
 
@@ -126,10 +126,16 @@ export class ErgoUnsignedTransaction {
 }
 
 function copyInput(input: ErgoUnsignedInput): ErgoUnsignedInput {
-  const box = input.toPlainObject("EIP-12");
   const copy = new ErgoUnsignedInput({
-    ...box,
-    additionalRegisters: { ...box.additionalRegisters }
+    boxId: input.boxId,
+    value: input.value,
+    ergoTree: input.ergoTree,
+    creationHeight: input.creationHeight,
+    assets: input.assets,
+    additionalRegisters: { ...input.additionalRegisters },
+    transactionId: input.transactionId,
+    index: input.index,
+    extension: input.extension
   });
   const flags = input.toCandidate().flags;
   if (flags) copy.toCandidate().flags = { ...flags };

@@ -13,13 +13,14 @@ import {
 import { descriptors } from "../types/descriptors";
 import { type AvlTreeData, deserializeAvlTree, serializeAvlTree } from "./avlTreeSerializer";
 import { deserializeBox, serializeBox } from "./boxSerializer";
+import { OpCodes } from "./opCodes";
 
 const GROUP_ELEMENT_LENGTH = 33;
-const PROVE_DLOG_OP = 0xcd;
-const PROVE_DH_TUPLE_OP = 0xce;
-const CAND_OP = 0x96;
-const COR_OP = 0x97;
-const CTHRESHOLD_OP = 0x98;
+const PROVE_DLOG_OP = OpCodes.PROVE_DLOG;
+const PROVE_DH_TUPLE_OP = OpCodes.PROVE_DIFFIE_HELLMAN_TUPLE;
+const CAND_OP = OpCodes.AND;
+const COR_OP = OpCodes.OR;
+const CTHRESHOLD_OP = OpCodes.ATLEAST;
 const TRIVIAL_PROP_FALSE_OP = 0xd2;
 const TRIVIAL_PROP_TRUE_OP = 0xd3;
 
@@ -69,7 +70,7 @@ function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
     case TRIVIAL_PROP_TRUE_OP:
       break;
     default:
-      throw new Error(`Parsing error: unexpected SigmaBoolean opcode 0x${(op | 0).toString(16)}`);
+      throw new Error(`Parsing error: unexpected SigmaBoolean opcode 0x${op.toString(16)}`);
   }
 }
 
@@ -78,7 +79,7 @@ function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
 // or a 0-arg, multi-arg, or type-parameterized function type.
 function collItemResolvable(elemType: SType, cache: WeakSet<SType>): boolean {
   if (isTuple(elemType)) {
-    const items = (elemType as STupleType).elementsType;
+    const items = elemType.elementsType;
     // tItem: an arity-2 tuple element is fully resolved; any
     // other arity is accepted as Coll[Any] without resolution.
     return items.length !== 2 || items.every((t) => stypeResolvable(t, cache));
@@ -94,11 +95,11 @@ function stypeResolvable(type: SType, cache: WeakSet<SType>): boolean {
   if (type.code === descriptors.typeVar.code) {
     resolvable = false;
   } else if (isColl(type)) {
-    resolvable = stypeResolvable((type as SCollType).elementsType, cache);
+    resolvable = stypeResolvable(type.elementsType, cache);
   } else if (type.code === descriptors.option.code) {
     resolvable = stypeResolvable((type as SOptionType).elementsType, cache);
   } else if (isTuple(type)) {
-    resolvable = (type as STupleType).elementsType.every((t) => stypeResolvable(t, cache));
+    resolvable = type.elementsType.every((t) => stypeResolvable(t, cache));
   } else if (type.code === descriptors.func.code) {
     resolvable =
       (type as SFuncType).domain.length === 1 &&
@@ -118,35 +119,31 @@ function deserializeWithCache(
   reader: SigmaByteReader,
   cache: WeakSet<SType>
 ): unknown {
-  if (type.embeddable) {
-    switch (type.code) {
-      case descriptors.bool.code:
-        return reader.readBool();
-      case descriptors.byte.code:
-        return reader.readI8();
-      case descriptors.short.code:
-        return reader.readI16();
-      case descriptors.int.code:
-        return reader.readI32();
-      case descriptors.long.code:
-        return reader.readI64();
-      case descriptors.bigInt.code:
-        return reader.readI256();
-      case descriptors.groupElement.code:
-        return reader.readBytes(GROUP_ELEMENT_LENGTH);
-      case descriptors.sigmaProp.code: {
-        const start = reader.cursor;
-        const op = reader.readByte();
-        if (op === PROVE_DLOG_OP) {
-          return deserializeWithCache(descriptors.groupElement, reader, cache);
-        }
-
-        skipSigmaBoolean(reader, op);
-        return reader.bytes.slice(start, reader.cursor);
-      }
-    }
-  }
   switch (type.code) {
+    case descriptors.bool.code:
+      return reader.readBool();
+    case descriptors.byte.code:
+      return reader.readI8();
+    case descriptors.short.code:
+      return reader.readI16();
+    case descriptors.int.code:
+      return reader.readI32();
+    case descriptors.long.code:
+      return reader.readI64();
+    case descriptors.bigInt.code:
+      return reader.readI256();
+    case descriptors.groupElement.code:
+      return reader.readBytes(GROUP_ELEMENT_LENGTH);
+    case descriptors.sigmaProp.code: {
+      const start = reader.cursor;
+      const op = reader.readByte();
+      if (op === PROVE_DLOG_OP) {
+        return reader.readBytes(GROUP_ELEMENT_LENGTH);
+      }
+
+      skipSigmaBoolean(reader, op);
+      return reader.bytes.slice(start, reader.cursor);
+    }
     case descriptors.coll.code: {
       const length = reader.readUInt();
       const embeddedType = (type as SCollType).elementsType;

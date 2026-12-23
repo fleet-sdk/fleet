@@ -13,11 +13,11 @@ import { decode, serializeTransaction } from "@fleet-sdk/serializer";
 import pc from "picocolors";
 import type { BlockchainParameters } from "sigmastate-js/main";
 import { printDiff } from "./balancePrinting";
+import { BLOCK_TIME_MS } from "./constants";
 import { BLOCKCHAIN_PARAMETERS, execute } from "./execution";
 import { mockBlockchainStateContext, mockUTxO } from "./objectMocking";
 import { KeyedMockChainParty, type MockChainParty, NonKeyedMockChainParty } from "./party";
 
-const BLOCK_TIME_MS = 120000;
 const DEFAULT_HEIGHT = 1;
 
 export type AssetMetadata = {
@@ -65,9 +65,7 @@ export class MockChain {
   constructor(options?: MockChainOptions);
   constructor(heightOrOptions?: number | MockChainOptions) {
     const options: MockChainOptions =
-      !heightOrOptions || typeof heightOrOptions === "number"
-        ? { height: heightOrOptions ?? DEFAULT_HEIGHT }
-        : heightOrOptions;
+      typeof heightOrOptions === "number" ? { height: heightOrOptions } : (heightOrOptions ?? {});
 
     const state: BlockState = {
       height: options.height ?? DEFAULT_HEIGHT,

@@ -60,7 +60,7 @@ export function execute(
   }
 
   const params = ensureDefaults(parameters, {
-    context: mockBlockchainStateContext(),
+    context: parameters?.context ?? mockBlockchainStateContext(),
     parameters: BLOCKCHAIN_PARAMETERS,
     network: Network.Mainnet,
     baseCost: 0

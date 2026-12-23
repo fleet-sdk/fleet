@@ -4,6 +4,7 @@ import { hex } from "@fleet-sdk/crypto";
 import { blake2b256, randomBytes } from "@fleet-sdk/crypto";
 import { SigmaByteWriter, serializeBox } from "@fleet-sdk/serializer";
 import { AvlTree, type BlockchainStateContext, GroupElement$ } from "sigmastate-js/main";
+import { BLOCK_TIME_MS } from "./constants";
 
 type MockBoxOptions = Partial<Omit<Box<bigint>, "boxId">> & {
   ergoTree: string;
@@ -32,8 +33,6 @@ export function mockUTxO(mock: MockBoxOptions): Box<bigint> {
 function getRandomId() {
   return hex.encode(randomBytes(32));
 }
-
-const BLOCK_TIME_MS = 120_000;
 
 export type HeaderMockingOptions = {
   parentId?: string;
