@@ -82,6 +82,7 @@ Each constructor called with a value returns an `SConstant`; called without one,
 | `SUnit()` | `Unit` | nothing | `undefined` |
 | `SColl(type, elements)` | `Coll[T]` | array of `T`; for `SByte`, also `Uint8Array` or hex | array, or `Uint8Array` for bytes |
 | `SPair(left, right)` | `(A, B)` | two constants, or two type constructors | `[A, B]` |
+| `STuple(...items)` | `(A, B, …)` | two or more constants | `unknown[]` |
 | `SBox(value)` | `Box` | a `Box` | `Box<bigint>` |
 | `SAvlTree(value)` | `AvlTree` | `AvlTreeData` | `AvlTreeData` |
 
@@ -129,6 +130,10 @@ See the table above.
 
 `SPair(SInt(1), SLong(2n))` creates `(Int, Long)`. `SPair(SInt, SLong)` is a type constructor: `SColl(SPair(SInt, SLong), [[1, 2n]])`.
 
+### STuple
+
+`STuple(SInt(1), SLong(2n), SBool(true))` creates `(Int, Long, Boolean)`. Use it for tuples of more than two items; `SPair` keeps the item types. Unlike the other constructors, it always returns a constant, so it can't be used as a type constructor or with `instanceof`. Use [`isTuple()`](#istuple) to check a type.
+
 ### SBox
 
 Serializes a full box, for contracts that read boxes from registers.
@@ -146,6 +151,15 @@ SInt(42).toHex(); // "0454"
 SColl(SByte, "deadbeef").toHex(); // "0e04deadbeef"
 SColl(SPair(SInt, SLong), [[1, 2n]]).type.toString(); // "SColl[(SInt, SLong)]"
 ```
+
+### Constructor Types
+
+| Type | Definition |
+| --- | --- |
+| `SConstructor<T, S>` | `(arg?: T) => S`. A type constructor, such as `SInt` or `SColl(SByte)`, accepted by `SColl` and `SPair`. |
+| `BigIntInput` | `string \| bigint`. Accepted by `SLong` and `SBigInt`. |
+| `AvlTreeData` | `AvlTreeFlags & { digest: string; keyLength: number; valueLengthOpt?: number }`. Accepted by `SAvlTree`. |
+| `AvlTreeFlags` | `{ insertAllowed: boolean; updateAllowed: boolean; removeAllowed: boolean }` |
 
 ## Type Classes
 

@@ -133,7 +133,7 @@ Base class for parties. Methods that add funds return the party, so calls can be
 | `name` | The given name, or the encoded address. |
 | `address` | The party's `ErgoAddress`. |
 | `ergoTree` | The party's ErgoTree. |
-| `utxos` | The party's boxes, as a collection with `toArray()`, `add()`, `remove()`, `clear()`, `exists(boxId)`, and `some(predicate)`. Pass it directly to `TransactionBuilder.from()`. |
+| `utxos` | The party's boxes, as a [`MockUTxOCollection`](#mockutxocollection). Pass it directly to `TransactionBuilder.from()`. |
 | `balance` | `PartyBalance`, the sum of `utxos`. |
 | `chain` | The `MockChain`. |
 | `addUTxOs(utxos)` | Adds boxes or box candidates (candidates get a mocked ID). Registers the party with the chain if needed. |
@@ -162,6 +162,17 @@ class NonKeyedMockChainParty extends MockChainParty {
   constructor(chain: MockChain, ergoTree: HexString, name?: string);
 }
 ```
+
+### MockUTxOCollection
+
+The type of a party's `utxos`, a [`Collection`](/api/common#collection) of `Box<bigint>`. Exported as a type only. Besides `toArray()`, `add()`, and the other collection members, it has:
+
+| Member | Description |
+| --- | --- |
+| `remove(boxIdOrIndex)` | Removes a box and returns the new length. Throws `NotFoundError` for an unknown box ID and `RangeError` for an out-of-range index. |
+| `clear()` | Removes all boxes. |
+| `exists(boxId)` | Whether the collection has the box. |
+| `some(predicate)` | Whether any box matches. |
 
 ## Execution and Mocking
 

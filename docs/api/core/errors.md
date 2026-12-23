@@ -41,6 +41,10 @@ try {
 
 The transaction would burn tokens that weren't declared with `burnTokens()`, and burning isn't allowed. Also thrown when a plugin calls `burnTokens()` without permission.
 
+### NonStandardizedMinting
+
+A token minted in this transaction appears in more than one output. Thrown by `TransactionBuilder.build()`.
+
 ### MalformedTransaction
 
 The transaction breaks a protocol rule: no inputs or outputs, more than one token minted, or ERG burned. The message starts with `Malformed transaction:`.

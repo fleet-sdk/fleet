@@ -38,6 +38,7 @@ The error classes in `@fleet-sdk/core` extend `FleetError` from `@fleet-sdk/comm
 | `InsufficientInputs` | The inputs can't cover the outputs, fee, burns, and the minimum value of the change boxes. `unreached` holds the missing `nanoErgs` and `tokens`. | "You need X more ERG" or "You need X more of token Y". |
 | `NotAllowedTokenBurning` | Tokens would be destroyed without `burnTokens()` or permission. | Usually a bug: a missing `sendChangeTo()`, or outputs built by hand. |
 | `MalformedTransaction` | ERG would be burned (often a missing `sendChangeTo()`), more than one token is being minted, or there are no inputs or outputs. | A bug in your code. |
+| `NonStandardizedMinting` | A token minted in the transaction appears in more than one output. | A bug in your code. |
 | `InvalidInput` | An input's `boxId` doesn't match its contents. | The box data is corrupted or forged; fetch it again. |
 | `DuplicateInputError` | The same box was added twice. | A bug in your code. |
 | `DuplicateInputSelectionError` | A custom selection strategy returned the same box twice. | A bug in the strategy. |
@@ -45,8 +46,6 @@ The error classes in `@fleet-sdk/core` extend `FleetError` from `@fleet-sdk/comm
 | `MaxTokensOverflow` | An output has more than 100 distinct tokens. | Split the tokens across outputs. |
 | `UndefinedCreationHeight` | An output was built without a creation height. | A bug in your code. |
 | `InvalidAddress` | An address failed validation. | "Check the address and try again." |
-
-The minting checks in `build()` also throw a `NonStandardizedMinting` error when a freshly minted token appears in more than one output. That class isn't exported, so match it as the remaining case after the checks above.
 
 ## Turning a Shortfall into a Message
 

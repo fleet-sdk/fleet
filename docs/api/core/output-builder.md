@@ -171,7 +171,16 @@ build(transactionInputs?: UnsignedInput[] | Box<Amount>[]): ErgoBoxCandidate
 - **transactionInputs**: required when minting, to determine the token ID from the first input.
 - **Throws** `InvalidRegistersPacking` for gaps in the registers, `UndefinedCreationHeight` without a height, and `UndefinedMintingContext` when minting without inputs.
 
-`ErgoBoxCandidate` has the box fields (`value`, `ergoTree`, `creationHeight`, `assets`, `additionalRegisters`, `flags`), `toBox(transactionId, index)`, and `toPlainObject()`. The class isn't exported.
+### ErgoBoxCandidate
+
+A box that isn't part of a transaction yet, returned by [`build()`](#build). Exported as a type only.
+
+| Member | Description |
+| --- | --- |
+| `value`, `ergoTree`, `creationHeight`, `assets`, `additionalRegisters` | The box fields, with `bigint` amounts. |
+| `flags` | The output's `TransactionOutputFlags`, if any. |
+| `toBox(transactionId, index)` | Returns an [`ErgoBox`](/api/core/models#ergobox). |
+| `toPlainObject()` | Returns a `BoxCandidate<string>`. |
 
 ## Functions
 

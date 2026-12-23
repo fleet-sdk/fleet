@@ -1,7 +1,6 @@
 import { FleetError } from "@fleet-sdk/common";
 import { describe, expect, it } from "vitest";
 import * as errors from ".";
-import { NonStandardizedMinting } from "./nonStandardizedMinting";
 
 describe("Core errors", () => {
   it.each([
@@ -18,7 +17,7 @@ describe("Core errors", () => {
     new errors.NotFoundError(),
     new errors.UndefinedCreationHeight(),
     new errors.UndefinedMintingContext(),
-    new NonStandardizedMinting()
+    new errors.NonStandardizedMinting()
   ])("Should extend FleetError and be named after its class: $name", (error) => {
     expect(error).toBeInstanceOf(FleetError);
     expect(error.name).not.toBe("Error");

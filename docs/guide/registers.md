@@ -60,6 +60,7 @@ Pick the constructor that matches the type the contract expects:
 | `Coll[Byte]` | `SColl(SByte, …)` | `SColl(SByte, "deadbeef")` |
 | `Coll[T]` | `SColl(T, …)` | `SColl(SInt, [1, 2, 3])` |
 | `(A, B)` | `SPair` | `SPair(SInt(1), SLong(2n))` |
+| `(A, B, C, …)` | `STuple` | `STuple(SInt(1), SLong(2n), SBool(true))` |
 | `Unit` | `SUnit` | `SUnit()` |
 
 `SInt`, `SShort`, and `SByte` take JavaScript numbers. `SLong` and `SBigInt` take a `bigint` or a numeric string, because 64-bit and larger integers don't fit in a `number`.

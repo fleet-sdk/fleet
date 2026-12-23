@@ -125,8 +125,6 @@ class CustomSelectionStrategy implements ISelectionStrategy {
 
 ## Types
 
-These types appear in the signatures above but aren't exported by name:
-
 | Type | Definition |
 | --- | --- |
 | `SelectionTarget` | `{ nanoErgs?: bigint; tokens?: TokenTargetAmount<bigint>[] }` |

@@ -50,6 +50,8 @@ const babelBoxes = (await provider.getBoxes({ where: { ergoTree: buildBabelContr
 );
 ```
 
+To find Babel boxes for every token at once, query by `templateHash` instead, using the hash of [`BABEL_FEE_CONTRACT_TEMPLATE`](/api/babel-fees-plugin#babel-fee-contract-template).
+
 `isValidBabelBox()` checks the contract and the register types, so filter with it before trusting a box's price. Then pick a box that has enough ERG at a price you accept. `getTokenPrice()` returns the price per token unit in nanoERG:
 
 ```ts

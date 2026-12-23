@@ -129,6 +129,10 @@ export const SColl = genericProxy<SCollType, SColl>(SCollType, (target, _, args)
   return new SConstant(new target(elementsType), elements);
 });
 
+/**
+ * Creates a tuple constant from two or more constants. For pairs, prefer {@link SPair},
+ * which preserves the types of the items.
+ */
 export function STuple(...items: SConstant[]) {
   return new SConstant(
     new STupleType(items.map((x) => x.type)),

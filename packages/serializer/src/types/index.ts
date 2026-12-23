@@ -15,6 +15,9 @@ export {
   SUnit,
   SColl,
   SPair,
+  STuple,
   SBox,
-  SAvlTree
+  SAvlTree,
+  type BigIntInput,
+  type SConstructor
 } from "./constructors";

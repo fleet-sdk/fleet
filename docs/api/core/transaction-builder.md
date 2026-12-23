@@ -197,13 +197,13 @@ build(): ErgoUnsignedTransaction
   - `MalformedTransaction` if there are no inputs or outputs, more than one token is minted, or ERG would be burned (typically a missing change address).
   - `NotAllowedTokenBurning` if tokens would be burned without `burnTokens()` or `allowTokenBurning()`.
   - `InvalidInput` if a selected input's `boxId` doesn't match its contents.
-  - A `NonStandardizedMinting` error (not exported) if a token minted in this transaction appears in more than one output.
+  - `NonStandardizedMinting` if a token minted in this transaction appears in more than one output.
   - `InvalidRegistersPacking` or `UndefinedCreationHeight` from an output.
   - `DuplicateInputSelectionError` if a custom strategy selects a box twice.
 
 ### TransactionBuilderSettings
 
-Settings returned by `TransactionBuilder#settings` and passed to `configure()`. The class isn't exported; you receive an instance from the builder. All setters return the settings object.
+Settings returned by `TransactionBuilder#settings` and passed to `configure()`. Exported as a type only; you receive an instance from the builder. All setters return the settings object.
 
 | Member | Default | Description |
 | --- | --- | --- |
@@ -226,7 +226,13 @@ A plugin function, passed to [`extend()`](#extend).
 
 ```ts
 type FleetPlugin = (context: FleetPluginContext) => void;
+```
 
+### FleetPluginContext
+
+The object a plugin receives.
+
+```ts
 type FleetPluginContext = {
   addInputs: (inputs: OneOrMore<Box<Amount>>) => number;
   addDataInputs: (dataInputs: OneOrMore<Box<Amount>>, options?: CollectionAddOptions) => number;
@@ -236,15 +242,13 @@ type FleetPluginContext = {
 };
 ```
 
-| Context member | Description |
+| Member | Description |
 | --- | --- |
 | `addInputs` | Adds inputs and forces their inclusion. Returns the new number of candidate inputs. |
 | `addDataInputs` | Adds data inputs. Returns the new count. |
 | `addOutputs` | Adds outputs, optionally at `options.index`. Returns the new count. |
 | `burnTokens` | Declares tokens to burn. Throws `NotAllowedTokenBurning` unless the builder allows burning from plugins. |
 | `setFee` | Sets the miner fee. |
-
-`FleetPluginContext` itself isn't exported; use `Parameters<FleetPlugin>[0]` if you need to name it.
 
 ### Other Types
 

@@ -385,9 +385,18 @@ chain(callback: ChainCallback): ErgoUnsignedTransactionChain
 - **callback**: receives a `TransactionBuilder` preloaded with this transaction's change outputs as inputs, its height, fee, and change address, plus this transaction. Return the builder, a built transaction, or a chain.
 - **Throws** `FleetError` if the transaction wasn't created by `TransactionBuilder`.
 
-The returned chain has `first()`, `toArray()`, `toEIP12Object()` (an array), and `toPlainObject()` (an array). Its class isn't exported.
-
 Related: [Chaining Transactions](/guide/chaining-transactions).
+
+### ErgoUnsignedTransactionChain
+
+The transactions returned by [`chain()`](#chain), in order. Exported as a type only.
+
+| Member | Description |
+| --- | --- |
+| `first()` | The first `ErgoUnsignedTransaction`. |
+| `toArray()` | All transactions, as `ErgoUnsignedTransaction[]`. |
+| `toEIP12Object()` | All transactions, as `EIP12UnsignedTransaction[]`. |
+| `toPlainObject()` | All transactions, as `UnsignedTransaction[]`. |
 
 ### ChainCallback
 

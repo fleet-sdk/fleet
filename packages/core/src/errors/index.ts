@@ -7,6 +7,7 @@ export * from "./invalidInput";
 export * from "./invalidRegistersPacking";
 export * from "./malformedTransaction";
 export * from "./maxTokensOverflow";
+export * from "./nonStandardizedMinting";
 export * from "./notAllowedTokenBurning";
 export * from "./notFoundError";
 export * from "./undefinedCreationHeight";

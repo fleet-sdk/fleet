@@ -25,9 +25,7 @@ function compile(script: string, options?: CompilerOptions): ErgoTree
 | `segregateConstants` | `boolean` | `true` | Store constants separately from the expression, so they can be replaced with `ErgoTree.replaceConstant()`. |
 | `includeSize` | `boolean` | `false` | Version 0 only: include the tree size in the header. |
 | `network` | `"mainnet" \| "testnet" \| Network` | `"mainnet"` | Network for addresses in the script and for the returned tree. |
-| `map` | `Record<string, string \| SConstant \| Value>` | `{}` | Named constants, referenced by name in the script. Values are `SConstant`s from `@fleet-sdk/serializer`, hex strings, or Sigma.js `Value`s. |
-
-The option types (`CompilerOptions`, `CompilerOptionsForErgoTreeV0` to `CompilerOptionsForErgoTreeV3`, `NamedConstantsMap`) aren't exported by name. Use `Parameters<typeof compile>[1]` to refer to them.
+| `map` | [`NamedConstantsMap`](#types) | `{}` | Named constants, referenced by name in the script. Values are `SConstant`s from `@fleet-sdk/serializer`, hex strings, or Sigma.js `Value`s. |
 
 **Example**
 
@@ -43,3 +41,14 @@ const tree = compile("sigmaProp(HEIGHT > deadline)", {
 tree.toHex();
 tree.toAddress().encode(); // a testnet P2S address
 ```
+
+## Types
+
+| Type | Definition |
+| --- | --- |
+| `CompilerOptions` | The [options](#options) of `compile()`: a union of the types below, one per ErgoTree version. |
+| `CompilerOptionsForErgoTreeV0` | Options for `version: 0`. The only one that accepts `includeSize`. |
+| `CompilerOptionsForErgoTreeV1` | Options for `version: 1`. |
+| `CompilerOptionsForErgoTreeV2` | Options for `version: 2`. |
+| `CompilerOptionsForErgoTreeV3` | Options for `version: 3`. |
+| `NamedConstantsMap` | `{ [key: string]: string \| SConstant \| Value }` |

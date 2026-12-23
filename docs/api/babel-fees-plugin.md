@@ -95,6 +95,25 @@ function extractTokenIdFromBabelContract(ergoTree: string): string
 
 - **Throws** if the ErgoTree isn't a Babel contract.
 
+## Constants
+
+### BABEL_FEE_CONTRACT_TEMPLATE
+
+The Babel contract template as a hex string: the ErgoTree without its header and constants, which is the same for every token. Hash it with the function your data provider uses to find Babel boxes for all tokens. The Ergo GraphQL API uses SHA-256.
+
+**Example**
+
+```ts
+import { ErgoGraphQLProvider } from "@fleet-sdk/blockchain-providers";
+import { BABEL_FEE_CONTRACT_TEMPLATE, isValidBabelBox } from "@fleet-sdk/babel-fees-plugin";
+import { hex, sha256 } from "@fleet-sdk/crypto";
+
+const provider = new ErgoGraphQLProvider("https://gql.ergoplatform.com/");
+const templateHash = hex.encode(sha256(hex.decode(BABEL_FEE_CONTRACT_TEMPLATE)));
+const boxes = await provider.getBoxes({ where: { templateHash } });
+const babelBoxes = boxes.filter(isValidBabelBox);
+```
+
 ## Types
 
 | Type | Definition |
