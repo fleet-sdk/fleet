@@ -1,5 +1,13 @@
 # @fleet-sdk/core
 
+## 0.13.0-beta.2
+
+### Patch Changes
+
+- 2f7a3f7: Fix `ErgoBox.validate()` and `ErgoBox#isValid()` throwing on boxes that can't be serialized, such as one with a malformed `ergoTree`. They now return `false`
+- Updated dependencies [2f7a3f7]
+  - @fleet-sdk/serializer@0.13.0-beta.2
+
 ## 0.13.0-beta.1
 
 ### Minor Changes
