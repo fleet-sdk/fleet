@@ -306,10 +306,11 @@ class ErgoUnsignedInput<R extends NonMandatoryRegisters = NonMandatoryRegisters>
 
 | Member | Description |
 | --- | --- |
-| `extension` | The context extension, values as hex. |
-| `setContextExtension(extension)` | Merges context variables. Keys are variable IDs; values are Sigma constants or hex. Returns the input. |
+| `extension` | The context extension, values as hex. Throws `UnresolvedContextExtension` if it has unresolved callbacks. |
+| `setContextExtension(extension)` | Merges context variables. Keys are variable IDs; values are Sigma constants, hex, or [callbacks](#contextvarcallback) resolved by `TransactionBuilder.build()`. Returns the input. |
+| `resolveContextExtension(context)` | Returns a copy with the callbacks resolved. Called by `TransactionBuilder.build()`. |
 | `setContextVars(extension)` | **Deprecated.** Will be removed in 1.0. Use `setContextExtension()`. |
-| `toPlainObject(type)` | Like `ErgoBox`, plus `extension`. |
+| `toPlainObject(type)` | Like `ErgoBox`, plus `extension`. Throws `UnresolvedContextExtension` if it has unresolved callbacks. |
 | `toDataInputPlainObject(type)` | The data input representation. |
 
 **Example**
@@ -323,6 +324,43 @@ const input = new ErgoUnsignedInput(contractBox).setContextExtension({ 0: SInt(1
 ```
 
 Related: [Passing Values to the Contract](/guide/contract-interaction#passing-values-to-the-contract).
+
+### ContextVarCallback
+
+Computes the value of a context variable while the transaction is built, when the order of the outputs is final.
+
+```ts
+type ContextVarCallback = (context: ContextVarResolutionContext) => ConstantInput;
+```
+
+### ContextVarResolutionContext
+
+The object a `ContextVarCallback` receives.
+
+```ts
+type ContextVarResolutionContext = {
+  outputIndex: (output: OutputBuilder) => number;
+};
+```
+
+| Member | Description |
+| --- | --- |
+| `outputIndex` | Returns the index of an output in the built transaction. Takes the same instance that was added to the builder; if it was added more than once, returns the first index. Throws `NotFoundError` if it isn't in the transaction. |
+
+**Example**
+
+```ts
+import { ErgoUnsignedInput, OutputBuilder } from "@fleet-sdk/core";
+import { SInt } from "@fleet-sdk/serializer";
+
+const [contractBox] = inputs;
+const payment = new OutputBuilder(1_000_000n, changeAddress);
+const input = new ErgoUnsignedInput(contractBox).setContextExtension({
+  0: (ctx) => SInt(ctx.outputIndex(payment))
+});
+```
+
+Related: [Pointing at an Output](/guide/contract-interaction#pointing-at-an-output).
 
 ## Transactions
 

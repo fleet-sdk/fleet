@@ -5,25 +5,53 @@ import type {
   DataInput,
   EIP12UnsignedDataInput,
   EIP12UnsignedInput,
+  HexString,
   NonMandatoryRegisters,
   PlainObjectType,
   UnsignedInput
 } from "@fleet-sdk/common";
-import type { ConstantInput } from "../builder";
+import type { ConstantInput, OutputBuilder } from "../builder";
+import { UnresolvedContextExtension } from "../errors";
 import { ErgoBox } from "./ergoBox";
 
 type InputBox<R extends NonMandatoryRegisters> = Box<Amount, R> & {
   extension?: ContextExtension;
 };
-type ContextExtensionInput = ContextExtension<ConstantInput>;
+
+/** Information about the transaction being built, available to {@link ContextVarCallback}. */
+export type ContextVarResolutionContext = {
+  /**
+   * Get the final index of an output in the transaction
+   * @param output the same instance added to the transaction, not a clone of it
+   * @throws NotFoundError if the output is not present in the transaction
+   */
+  outputIndex: (output: OutputBuilder) => number;
+};
+
+/** Computes the value of a context variable during `TransactionBuilder.build()`. */
+export type ContextVarCallback = (context: ContextVarResolutionContext) => ConstantInput;
+
+type ContextExtensionInput = ContextExtension<ConstantInput | ContextVarCallback>;
 
 export class ErgoUnsignedInput<
   R extends NonMandatoryRegisters = NonMandatoryRegisters
 > extends ErgoBox<R> {
-  #extension: ContextExtension = {};
+  readonly #extension: ContextExtension<HexString | ContextVarCallback> = {};
 
+  /**
+   * Context extension, with values as hex
+   * @throws UnresolvedContextExtension if there are callbacks waiting to be resolved
+   */
   get extension(): ContextExtension {
-    return this.#extension;
+    const unresolved = Object.entries(this.#extension).filter(([, c]) => typeof c === "function");
+    if (unresolved.length > 0) {
+      throw new UnresolvedContextExtension(
+        this.boxId,
+        unresolved.map(([key]) => key)
+      );
+    }
+
+    return this.#extension as ContextExtension;
   }
 
   constructor(box: InputBox<R>) {
@@ -31,16 +59,34 @@ export class ErgoUnsignedInput<
     if (box.extension) this.setContextExtension(box.extension);
   }
 
+  /**
+   * Merge variables into the context extension
+   * @param extension constants, hex strings, or callbacks. Callbacks are resolved during
+   * `TransactionBuilder.build()`, once the order of the outputs is final.
+   */
   setContextExtension(extension: ContextExtensionInput): ErgoUnsignedInput {
     for (const key in extension) {
-      const c = extension[key] as ConstantInput;
+      const c = extension[key];
       if (!c) continue;
 
-      this.#extension[key as unknown as keyof ContextExtension] =
-        typeof c === "string" ? c : c.toHex();
+      this.#extension[key] = typeof c === "object" ? c.toHex() : c;
     }
 
     return this;
+  }
+
+  /**
+   * Resolve the callbacks of the context extension
+   * @returns a resolved copy, the input itself is not changed
+   */
+  resolveContextExtension(context: ContextVarResolutionContext): ErgoUnsignedInput {
+    const resolved = new ErgoUnsignedInput(new ErgoBox(this));
+    for (const key in this.#extension) {
+      const c = this.#extension[key];
+      resolved.setContextExtension({ [key]: typeof c === "function" ? c(context) : c });
+    }
+
+    return resolved;
   }
 
   /**

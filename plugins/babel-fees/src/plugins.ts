@@ -30,13 +30,12 @@ export function BabelSwapPlugin(babelBox: Box<Amount>, token: TokenAmount<Amount
   }
 
   return ({ addInputs, addOutputs }) => {
-    const outputsLength = addOutputs(
-      OutputBuilder.from(input)
-        .setValue(changeAmount)
-        .addTokens(token)
-        .setAdditionalRegisters({ R6: SColl(SByte, input.boxId) })
-    );
+    const output = OutputBuilder.from(input)
+      .setValue(changeAmount)
+      .addTokens(token)
+      .setAdditionalRegisters({ R6: SColl(SByte, input.boxId) });
 
-    addInputs(input.setContextExtension({ 0: SInt(outputsLength - 1) }));
+    addOutputs(output);
+    addInputs(input.setContextExtension({ 0: (ctx) => SInt(ctx.outputIndex(output)) }));
   };
 }

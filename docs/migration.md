@@ -165,7 +165,7 @@ Highlights that change how you write code. See the changelogs for everything els
 | --- | --- |
 | all 0.13.0 (beta) | **Breaking:** Node.js 22 or later, and the changes in [Upgrading to 0.13](#upgrading-to-0-13) |
 | common 0.13.0 (beta) | `decimalize()` and `undecimalize()` are deprecated |
-| core 0.13.0 (beta) | `OutputBuilder.clone()`, `setValuePerByte()`, and `allowDustOutputs()` |
+| core 0.13.0 (beta) | `OutputBuilder.clone()`, `setValuePerByte()`, `allowDustOutputs()`, and [callbacks](/guide/contract-interaction#pointing-at-an-output) in `setContextExtension()` |
 | wallet 0.13.0 (beta) | `Prover.signInput()`, and `null` entries in a `KeyMap` for inputs without a proof |
 | compiler 0.13.0 (beta) | ErgoTree versions 2 and 3, and `Network` values for the `network` option |
 | serializer 0.13.0 (beta) | Boxes with ErgoTrees that don't declare their size, `readErgoTree()`, and more type classes |

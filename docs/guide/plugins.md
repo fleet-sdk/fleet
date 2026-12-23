@@ -63,7 +63,7 @@ The context exposes five operations:
 
 A plugin can't remove what the caller added or change the change address, so users of your plugin keep control of their transaction. Because added inputs are always included, a plugin that spends a contract box doesn't have to worry about selection skipping it.
 
-The returned counts are useful for context extensions that point at outputs. The Babel Fees plugin adds its output first and then tells the contract where to find it:
+Contracts often need the index of an output in a context extension. Don't derive it from the returned count: the index becomes wrong if another plugin, or the caller, inserts an output before yours. Pass a callback instead, and `build()` resolves it once the order of the outputs is final:
 
 ```ts
 import { ErgoUnsignedInput } from "@fleet-sdk/core";
@@ -71,12 +71,17 @@ import { SInt } from "@fleet-sdk/serializer";
 
 function SwapPlugin(contractBox: (typeof inputs)[number], payment: OutputBuilder): FleetPlugin {
   return ({ addInputs, addOutputs }) => {
-    const outputCount = addOutputs(payment);
-    const input = new ErgoUnsignedInput(contractBox).setContextExtension({ 0: SInt(outputCount - 1) });
-    addInputs(input);
+    addOutputs(payment);
+    addInputs(
+      new ErgoUnsignedInput(contractBox).setContextExtension({
+        0: (ctx) => SInt(ctx.outputIndex(payment)) // [!code highlight]
+      })
+    );
   };
 }
 ```
+
+See [Pointing at an Output](/guide/contract-interaction#pointing-at-an-output).
 
 ## Reaching the Builder's Internals
 

@@ -90,6 +90,37 @@ Keys are context variable IDs (`0`–`255`), and values are Sigma constants, the
 
 Context extensions are part of the serialized transaction, so they're covered by the transaction ID and by the bytes the signer signs. Set them before calling `build()`: the built transaction keeps its own copy of each input, so changing an input afterwards has no effect on it.
 
+### Pointing at an Output
+
+A hardcoded output index becomes wrong if an output is later inserted before the one it points at. Instead of a constant, pass a callback that asks for the index of the output:
+
+```ts
+import { ErgoUnsignedInput } from "@fleet-sdk/core";
+import { SInt } from "@fleet-sdk/serializer";
+
+const [swapBox, ...walletInputs] = inputs;
+
+const payment = new OutputBuilder(5_000_000_000n, "9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783j");
+const swapInput = new ErgoUnsignedInput(swapBox).setContextExtension({
+  0: (ctx) => SInt(ctx.outputIndex(payment)) // [!code highlight]
+});
+
+const transaction = new TransactionBuilder(height)
+  .from(swapInput, { ensureInclusion: true })
+  .and.from(walletInputs)
+  .to(payment)
+  .to(new OutputBuilder(1_000_000n, changeAddress), { index: 0 }) // moves the payment to index 1
+  .sendChangeTo(changeAddress)
+  .payMinFee()
+  .build();
+
+transaction.inputs[0].extension; // { 0: "0402" }, which is SInt(1)
+```
+
+`build()` calls the callbacks when the order of the outputs is final, including the fee and change. `outputIndex()` takes the same `OutputBuilder` instance you added to the transaction, not a clone, and throws `NotFoundError` if it isn't there.
+
+Callbacks stay on your input, so building again resolves them again. Until then they have no value: reading `extension` or serializing `swapInput` itself throws `UnresolvedContextExtension`. Read the inputs of the built transaction instead.
+
 ## Caveats
 
 - **Fleet doesn't run the contract.** `build()` checks balances and Fleet's own rules, but a transaction that violates the contract builds fine and is rejected by the network. Run it against the contract with [`@fleet-sdk/mock-chain`](/guide/testing-contracts) first.

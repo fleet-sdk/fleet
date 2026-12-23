@@ -18,6 +18,7 @@ describe("Core errors", () => {
     new errors.NotFoundError(),
     new errors.UndefinedCreationHeight(),
     new errors.UndefinedMintingContext(),
+    new errors.UnresolvedContextExtension("id", ["0"]),
     new errors.NonStandardizedMinting()
   ])("Should extend FleetError and be named after its class: $name", (error) => {
     expect(error).toBeInstanceOf(FleetError);

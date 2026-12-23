@@ -13,3 +13,4 @@ export * from "./notAllowedTokenBurning";
 export * from "./notFoundError";
 export * from "./undefinedCreationHeight";
 export * from "./undefinedMintingContext";
+export * from "./unresolvedContextExtension";
