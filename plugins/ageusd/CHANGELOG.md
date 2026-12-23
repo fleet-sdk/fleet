@@ -1,5 +1,20 @@
 # @fleet-sdk/ageusd-plugin
 
+## 0.2.0-beta.1
+
+### Patch Changes
+
+- f93ecb1: Accept `Box<Amount>` in the `SigmaUSDBank` constructor
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+  - @fleet-sdk/core@0.13.0-beta.1
+  - @fleet-sdk/serializer@0.13.0-beta.1
+  - @fleet-sdk/common@0.13.0-beta.1
+
 ## 0.2.0-beta.0
 
 ### Minor Changes
