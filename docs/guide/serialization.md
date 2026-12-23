@@ -67,13 +67,11 @@ if (type && isColl(type)) {
 The serializer also implements Ergo's binary format for boxes and transactions. Most code never needs it, because `ErgoBox` and `ErgoUnsignedTransaction` compute IDs for you, but it's useful when verifying data from untrusted sources or estimating sizes:
 
 ```ts
-import { blake2b256, hex } from "@fleet-sdk/crypto";
-import { deserializeTransaction, estimateBoxSize, serializeBox } from "@fleet-sdk/serializer";
+import { computeBoxId, estimateBoxSize } from "@fleet-sdk/serializer";
 
 const [box] = inputs;
 
-const boxId = hex.encode(blake2b256(serializeBox(box).toBytes()));
-boxId === box.boxId; // true for a genuine box
+computeBoxId(box) === box.boxId; // true for a genuine box
 
 estimateBoxSize(box); // size in bytes, used for minimum box value
 ```
