@@ -58,7 +58,21 @@ export type CompilerOptionsForErgoTreeV1 = CompilerOptionsBase & {
   version?: 1;
 };
 
-export type CompilerOptions = CompilerOptionsForErgoTreeV0 | CompilerOptionsForErgoTreeV1;
+export type CompilerOptionsForErgoTreeV2 = CompilerOptionsBase & {
+  version?: 2;
+};
+
+export type CompilerOptionsForErgoTreeV3 = CompilerOptionsBase & {
+  version?: 3;
+};
+
+export type CompilerOptions =
+  | CompilerOptionsForErgoTreeV0
+  | CompilerOptionsForErgoTreeV1
+  | CompilerOptionsForErgoTreeV2
+  | CompilerOptionsForErgoTreeV3;
+
+const MAX_ERGO_TREE_VERSION = 3;
 
 export const compilerDefaults: Required<CompilerOptions> = {
   version: 1,
@@ -77,8 +91,8 @@ export const compilerDefaults: Required<CompilerOptions> = {
 export function compile(script: string, options?: CompilerOptions): ErgoTree {
   const opt = ensureDefaults(options, compilerDefaults);
   assert(
-    opt.version === 0 || opt.version === 1,
-    `Unsupported version: expected 0 or 1, got ${opt.version}.`
+    Number.isInteger(opt.version) && opt.version >= 0 && opt.version <= MAX_ERGO_TREE_VERSION,
+    `Unsupported version: expected an integer from 0 to ${MAX_ERGO_TREE_VERSION}, got ${opt.version}.`
   );
 
   let headerFlags = 0x00 | opt.version;

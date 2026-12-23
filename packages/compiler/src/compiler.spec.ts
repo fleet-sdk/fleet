@@ -166,12 +166,32 @@ describe("ErgoScript Compiler", () => {
     );
   });
 
-  it.each([-1, 1.5, 2, 8, 10, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+  it.each([
+    { version: 1, hex: "19090104c801d191a37300" },
+    { version: 2, hex: "1a090104c801d191a37300" },
+    { version: 3, hex: "1b090104c801d191a37300" }
+  ] as const)("Should compile to ErgoTree v$version", ({ version, hex }) => {
+    const tree = compile("sigmaProp(HEIGHT > 100)", { version });
+
+    expect(tree.version).to.be.equal(version);
+    expect(tree.hasSize).to.be.true;
+    expect(tree.hasSegregatedConstants).to.be.true;
+    expect(tree.toHex()).to.be.equal(hex);
+  });
+
+  it("Should compile v3-only features only when targeting ErgoTree v3", () => {
+    const script = `sigmaProp(unsignedBigInt("5") > unsignedBigInt("3"))`;
+
+    expect(compile(script, { version: 3 }).version).to.be.equal(3);
+    expect(() => compile(script, { version: 2 })).to.throw();
+  });
+
+  it.each([-1, 1.5, 4, 7, 8, 10, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
     "Should throw if version is unsupported (%s)",
     (version) => {
       expect(() => {
         compile("sigmaProp(HEIGHT > 100)", { version } as unknown as CompilerOptions);
-      }).to.throw(`Unsupported version: expected 0 or 1, got ${version}.`);
+      }).to.throw(`Unsupported version: expected an integer from 0 to 3, got ${version}.`);
     }
   );
 });
