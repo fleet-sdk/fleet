@@ -25,7 +25,7 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "docs:check": "node docs/.vitepress/scripts/check.mjs",
+    "docs:check": "node docs/.vitepress/scripts/check.ts",
     "snapshot:version": "changeset version --snapshot snapshot",
     "snapshot:publish": "pnpm clear && pnpm -r build && changeset publish --no-git-tag --tag snapshot"
   },

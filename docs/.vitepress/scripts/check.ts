@@ -10,7 +10,13 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import {
+  API,
+  flattenDiagnosticMessage,
+  ModuleKind,
+  ModuleResolutionKind,
+  ScriptTarget
+} from "typescript/sync";
 
 const DOCS = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const ROOT = join(DOCS, "..");
@@ -18,7 +24,12 @@ const OUT = join(DOCS, ".vitepress/.examples");
 const SKIP_MARKER = "<!-- no-typecheck -->";
 const EXCLUDED = new Set(["OUTLINE.md", "MIGRATION_NOTICE.md", "DOCS_TODO.md"]);
 
-const ENTRIES = {
+type Page = { path: string; rel: string; lines: string[] };
+type Block = { start: number; skip: boolean; signature: boolean; code: string[] };
+type Range = { from: number; mdLine: number };
+type Origin = { page: string; ranges: Range[]; offset: number };
+
+const ENTRIES: Record<string, string> = {
   "@fleet-sdk/common": "packages/common/src/index.ts",
   "@fleet-sdk/crypto": "packages/crypto/src/index.ts",
   "@fleet-sdk/serializer": "packages/serializer/src/index.ts",
@@ -32,7 +43,7 @@ const ENTRIES = {
   "@fleet-sdk/ageusd-plugin": "plugins/ageusd/src/index.ts"
 };
 
-const API_PAGES = {
+const API_PAGES: Record<string, string[]> = {
   "@fleet-sdk/common": ["api/common.md"],
   "@fleet-sdk/crypto": ["api/crypto.md"],
   "@fleet-sdk/serializer": ["api/serializer.md"],
@@ -52,11 +63,19 @@ const API_PAGES = {
   "@fleet-sdk/ageusd-plugin": ["api/ageusd-plugin.md"]
 };
 
-const failures = [];
-const fail = (msg) => failures.push(msg);
+const BASE_OPTIONS = {
+  target: ScriptTarget.ESNext,
+  module: ModuleKind.ESNext,
+  moduleResolution: ModuleResolutionKind.Bundler,
+  skipLibCheck: true
+};
 
-function listPages(dir = DOCS) {
-  const pages = [];
+const api = new API({ cwd: ROOT });
+const failures: string[] = [];
+const fail = (msg: string) => failures.push(msg);
+
+function listPages(dir = DOCS): string[] {
+  const pages: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
     const path = join(dir, entry.name);
@@ -66,7 +85,7 @@ function listPages(dir = DOCS) {
   return pages.sort();
 }
 
-const pages = listPages().map((path) => ({
+const pages: Page[] = listPages().map((path) => ({
   path,
   rel: relative(DOCS, path),
   lines: readFileSync(path, "utf8").split("\n")
@@ -74,9 +93,9 @@ const pages = listPages().map((path) => ({
 
 // 1. Type-check examples ------------------------------------------------------
 
-function extractBlocks(page) {
-  const blocks = [];
-  let open;
+function extractBlocks(page: Page): Block[] {
+  const blocks: Block[] = [];
+  let open: Block | undefined;
   for (let i = 0; i < page.lines.length; i++) {
     const line = page.lines[i];
     if (!open) {
@@ -87,7 +106,7 @@ function extractBlocks(page) {
       const previous = prev >= 0 ? page.lines[prev].trim() : "";
       // API pages mix signatures (declarations, not runnable) with examples.
       // There, only blocks introduced by an "**Example**" label are checked.
-      const signature = page.rel.startsWith("api/") && !/^\*\*Example/.test(previous);
+      const signature = page.rel.startsWith("api/") && !previous.startsWith("**Example");
       const skip = previous === SKIP_MARKER;
       open = { start: i + 1, skip, signature, code: [] };
     } else if (/^\s*```\s*$/.test(line)) {
@@ -105,20 +124,17 @@ function extractBlocks(page) {
 // a name imports it, and later blocks on the same page may omit that import. The
 // checker re-adds only imports that appeared earlier on the page; any other SDK
 // name that isn't imported is reported as an [imports] problem.
-function collectExports() {
-  const program = ts.createProgram(
+function collectExports(): Record<string, string[]> {
+  const program = api.createProgram(
     Object.values(ENTRIES).map((file) => join(ROOT, file)),
-    {
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ESNext,
-      skipLibCheck: true
-    }
+    BASE_OPTIONS
   );
-  const checker = program.getTypeChecker();
-  const byPackage = {};
+  const { checker } = program.getProject();
+  const byPackage: Record<string, string[]> = {};
   for (const [name, file] of Object.entries(ENTRIES)) {
-    const symbol = checker.getSymbolAtLocation(program.getSourceFile(join(ROOT, file)));
+    const source = program.getSourceFile(join(ROOT, file));
+    const symbol = source && checker.getSymbolAtLocation(source);
+    if (!symbol) throw new Error(`Can't read the exports of ${name} from ${file}`);
     byPackage[name] = checker.getExportsOfModule(symbol).map((s) => s.name);
   }
   return byPackage;
@@ -127,8 +143,8 @@ function collectExports() {
 const exportsByPackage = collectExports();
 const sdkNames = new Set(Object.values(exportsByPackage).flat());
 
-function parseImports(code) {
-  const imports = new Map(); // name -> module
+function parseImports(code: string): Map<string, string> {
+  const imports = new Map<string, string>(); // name -> module
   for (const match of code.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*"([^"]+)"/g)) {
     for (const part of match[1].split(",")) {
       const name = part
@@ -142,17 +158,16 @@ function parseImports(code) {
   return imports;
 }
 
-function withPageImports(code, pageImports) {
+function withPageImports(code: string, pageImports: Map<string, string>) {
   const own = parseImports(code);
-  const needed = new Map(); // module -> names
+  const needed = new Map<string, string[]>(); // module -> names
   for (const [name, module] of pageImports) {
     if (own.has(name)) continue;
     const id = name.replace(/[$]/g, "\\$&");
     if (!new RegExp(`(?<![.\\w$])${id}(?![\\w$])`).test(code)) continue;
     if (new RegExp(`\\b(const|let|var|function|class|type|interface)\\s+${id}\\b`).test(code))
       continue;
-    if (!needed.has(module)) needed.set(module, []);
-    needed.get(module).push(name);
+    needed.set(module, [...(needed.get(module) ?? []), name]);
   }
   const header = [...needed].map(
     ([module, names]) => `import { ${names.join(", ")} } from "${module}";`
@@ -166,13 +181,13 @@ mkdirSync(OUT, { recursive: true });
 // Pages with `typecheck: cumulative` in their frontmatter build on earlier blocks
 // (a narrative that declares `chain`, then uses it), so all their blocks are
 // checked together as one module. Other pages check each block on its own.
-const isCumulative = (page) => {
+const isCumulative = (page: Page) => {
   if (page.lines[0] !== "---") return false;
   const end = page.lines.indexOf("---", 1);
   return page.lines.slice(1, end).some((line) => /^typecheck:\s*cumulative\s*$/.test(line));
 };
 
-const sourceMap = new Map();
+const sourceMap = new Map<string, Origin>();
 let checked = 0;
 let skipped = 0;
 let signatures = 0;
@@ -189,11 +204,11 @@ for (const page of pages) {
       : []
     : blocks.map((block) => [block]);
 
-  const pageImports = new Map();
-  units.forEach((unit, index) => {
+  const pageImports = new Map<string, string>();
+  for (const [index, unit] of units.entries()) {
     const file = join(OUT, `${page.rel.replace(/[/.]/g, "_")}__${index}.ts`);
-    const ranges = [];
-    const body = [];
+    const ranges: Range[] = [];
+    const body: string[] = [];
     for (const block of unit) {
       ranges.push({ from: body.length, mdLine: block.start });
       body.push(...block.code);
@@ -202,41 +217,45 @@ for (const page of pages) {
     for (const [name, module] of own) if (!pageImports.has(name)) pageImports.set(name, module);
     writeFileSync(file, `${code}\nexport {};\n`);
     sourceMap.set(file, { page: page.rel, ranges, offset });
-  });
+  }
 }
 
-const paths = {};
+const paths: Record<string, string[]> = {};
 for (const [name, file] of Object.entries(ENTRIES)) paths[name] = [join(ROOT, file)];
 
-const program = ts.createProgram(
+const program = api.createProgram(
   [...sourceMap.keys(), join(DOCS, ".vitepress/scripts/prelude.d.ts")],
   {
-    target: ts.ScriptTarget.ESNext,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    ...BASE_OPTIONS,
     lib: ["lib.esnext.d.ts", "lib.dom.d.ts"],
     strict: true,
     noEmit: true,
-    skipLibCheck: true,
     resolveJsonModule: true,
     esModuleInterop: true,
-    baseUrl: ROOT,
     paths
   }
 );
 
-for (const diagnostic of ts.getPreEmitDiagnostics(program)) {
-  const file = diagnostic.file?.fileName;
+const diagnostics = [
+  ...program.getConfigFileParsingDiagnostics(),
+  ...program.getProgramDiagnostics(),
+  ...program.getGlobalDiagnostics(),
+  ...program.getSyntacticDiagnostics(),
+  ...program.getSemanticDiagnostics()
+];
+
+for (const diagnostic of diagnostics) {
+  const file = diagnostic.fileName;
   const origin = file && sourceMap.get(file);
   if (!origin) {
     if (file?.startsWith(OUT) || !file)
-      fail(`[types] ${ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")}`);
+      fail(`[types] ${flattenDiagnosticMessage(diagnostic, "\n")}`);
     continue;
   }
-  const { line } = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start ?? 0);
+  const line = diagnostic.startPosition?.line ?? 0;
   const bodyLine = line - origin.offset;
   const range = origin.ranges.findLast((r) => r.from <= bodyLine) ?? origin.ranges[0];
-  const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
+  const message = flattenDiagnosticMessage(diagnostic, "\n");
   const location = `${origin.page}:${range.mdLine + (bodyLine - range.from) + 1}`;
   const missing = /^Cannot find name '([^']+)'/.exec(message)?.[1];
   if (missing && sdkNames.has(missing)) {
@@ -245,6 +264,8 @@ for (const diagnostic of ts.getPreEmitDiagnostics(program)) {
     fail(`[types] ${location} ${message}`);
   }
 }
+
+api.close();
 
 // 2. API coverage --------------------------------------------------------------
 
@@ -271,7 +292,7 @@ const CALLOUT = /^:::\s*(tip|warning|danger|info|details|note|important|caution)
 for (const page of pages) {
   let count = 0;
   let lastCalloutClose = -1;
-  const stack = [];
+  const stack: string[] = [];
   let inFence = false;
   for (let i = 0; i < page.lines.length; i++) {
     const line = page.lines[i].trim();
@@ -322,13 +343,13 @@ for (const page of pages) {
 // declare (and every `name(` in the first column of an API table) must exist in
 // the SDK source, so the reference can't describe methods that don't exist.
 
-function readSources(dir) {
+function readSources(dir: string): string {
   let text = "";
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!/^(_|node_modules|dist)/.test(entry.name)) text += readSources(path);
-    } else if (/\.ts$/.test(entry.name) && !/\.(spec|test-d|bench)\.ts$/.test(entry.name)) {
+    } else if (entry.name.endsWith(".ts") && !/\.(spec|test-d|bench)\.ts$/.test(entry.name)) {
       text += readFileSync(path, "utf8");
     }
   }
@@ -361,18 +382,18 @@ const KEYWORDS = new Set([
 const MEMBER = /^\s*(?:static\s+|readonly\s+|abstract\s+|get\s+)*([A-Za-z_$][\w$]*)\??\s*[(<:]/;
 let memberCount = 0;
 for (const page of pages.filter((p) => p.rel.startsWith("api/"))) {
-  const names = new Map(); // name -> line
+  const names = new Map<string, number>(); // name -> line
   for (const block of extractBlocks(page).filter((b) => b.signature)) {
-    block.code.forEach((line, i) => {
-      if (/^\s*\/\//.test(line)) return;
+    for (const [i, line] of block.code.entries()) {
+      if (/^\s*\/\//.test(line)) continue;
       const name = MEMBER.exec(line)?.[1];
       if (name && !KEYWORDS.has(name)) names.set(name, block.start + i + 1);
-    });
+    }
   }
-  page.lines.forEach((line, i) => {
+  for (const [i, line] of page.lines.entries()) {
     const name = /^\| `([A-Za-z_$][\w$.]*)\(/.exec(line)?.[1]?.split(".").pop();
     if (name) names.set(name, i + 1);
-  });
+  }
   for (const [name, line] of names) {
     memberCount++;
     if (!new RegExp(`\\b${name.replace(/[$]/g, "\\$&")}\\b`).test(sdkSource)) {

@@ -156,7 +156,7 @@ The classes behind the constructors. You rarely construct them directly, but the
 | `SType` | | Abstract base. Members: `code`, `embeddable`, `coerce(data)`, `toString()`. |
 | `SMonomorphicType` | | Abstract base for non-generic types. |
 | `SPrimitiveType` | | Abstract base for embeddable primitives. |
-| `SGenericType` | | Abstract base for `SCollType` and `STupleType`; exposes `elementsType`. |
+| `SGenericType` | | Abstract base for `SCollType`, `STupleType`, and `SOptionType`; exposes `elementsType`. |
 | `SBoolType` | `0x01` | `SBool` |
 | `SByteType` | `0x02` | `SByte` |
 | `SShortType` | `0x03` | `SShort` |
@@ -165,11 +165,23 @@ The classes behind the constructors. You rarely construct them directly, but the
 | `SBigIntType` | `0x06` | `SBigInt` |
 | `SGroupElementType` | `0x07` | `SGroupElement` |
 | `SSigmaPropType` | `0x08` | `SSigmaProp` |
+| `SUnsignedBigIntType` | `0x09` | `SUnsignedBigInt` |
+| `SAnyType` | `0x61` | `SAny` |
 | `SUnitType` | `0x62` | `SUnit` |
 | `SBoxType` | `0x63` | `SBox` |
 | `SAvlTreeType` | `0x64` | `SAvlTree` |
+| `SContextType` | `0x65` | `SContext` |
+| `SStringType` | `0x66` | `SString` |
+| `STypeVarType` | `0x67` | The type variable's `name`, such as `T` |
+| `SHeaderType` | `0x68` | `SHeader` |
+| `SPreHeaderType` | `0x69` | `SPreHeader` |
+| `SGlobalType` | `0x6a` | `SGlobal` |
+| `SFuncType` | `0x70` | `(A, B) => R`; exposes `domain`, `range`, and `tpeParams` |
 | `SCollType` | | `SColl[T]`; `elementsType` is the element type |
 | `STupleType` | | `(A, B, …)`; `elementsType` is an array of types |
+| `SOptionType` | | `SOption[T]`; `elementsType` is the wrapped type |
+
+`SUnsignedBigIntType`, `SAnyType`, `SContextType`, `SStringType`, `STypeVarType`, `SHeaderType`, `SPreHeaderType`, `SGlobalType`, `SFuncType`, and `SOptionType` only describe types. They have no constructor function, and `dataSerializer` can't read or write their values.
 
 ### isColl()
 
@@ -250,6 +262,17 @@ Reads a transaction, computing its ID and output box IDs.
 ```ts
 function deserializeTransaction<T extends UnsignedTransaction | SignedTransaction>(input: ByteInput): T
 ```
+
+### readErgoTree()
+
+Reads one serialized ErgoTree from a reader and returns its original bytes, leaving the cursor right after the tree. It also finds the end of trees that don't declare their size.
+
+```ts
+function readErgoTree(reader: SigmaByteReader): Uint8Array
+```
+
+- **Returns** a view over the reader's buffer, not a copy. Copy it if the buffer may change.
+- **Throws** if a tree without a declared size has more than 4096 constants or can't be parsed.
 
 ### dataSerializer
 

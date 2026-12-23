@@ -29,7 +29,12 @@ const layers: Layer[] = [
 <template>
   <figure class="package-layers">
     <ol class="layers">
-      <li v-for="(layer, index) in layers" :key="index" class="layer" :class="{ highlight: layer.highlight }">
+      <li
+        v-for="(layer, index) in layers"
+        :key="index"
+        class="layer"
+        :class="{ highlight: layer.highlight }"
+      >
         <a v-for="pkg in layer.packages" :key="pkg.name" class="pkg" :href="withBase(pkg.link)">
           <span class="scope">@fleet-sdk/</span>{{ pkg.name }}
         </a>
@@ -105,7 +110,9 @@ const layers: Layer[] = [
   font-weight: 600;
   color: var(--vp-c-text-1);
   text-decoration: none;
-  transition: border-color 0.2s, color 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
 }
 
 .pkg:hover {
