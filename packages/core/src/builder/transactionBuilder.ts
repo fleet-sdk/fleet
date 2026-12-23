@@ -212,18 +212,8 @@ export class TransactionBuilder {
     return this;
   }
 
-  /**
-   * Apply builder settings immediately and register selector settings for each build.
-   */
-  configure(
-    options: ConfigureCallback | { settings?: ConfigureCallback; selector?: SelectorCallback }
-  ): TransactionBuilder {
-    if (typeof options === "function") {
-      options(this.#settings);
-    } else {
-      options.settings?.(this.#settings);
-      if (options.selector) this.configureSelector(options.selector);
-    }
+  configure(callback: ConfigureCallback): TransactionBuilder {
+    callback(this.#settings);
     return this;
   }
 
