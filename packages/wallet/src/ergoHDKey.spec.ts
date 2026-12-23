@@ -229,6 +229,24 @@ describe("Key derivation", () => {
   });
 });
 
+it("owns key and chain-code buffers", () => {
+  const secret = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+  const chainCode = new Uint8Array(32).fill(7);
+  const key = new ErgoHDKey({ privateKey: secret, chainCode });
+  const address = key.address.encode();
+  const pub = key.publicKey;
+  key.publicKey.fill(0);
+  key.chainCode?.fill(0);
+  key.privateKey?.fill(0);
+  expect(key.publicKey).toEqual(pub);
+  expect(key.address.encode()).toBe(address);
+  expect(key.privateKey).toEqual(secret);
+  expect(key.chainCode).toEqual(chainCode);
+  key.wipePrivateData();
+  expect(key.hasPrivateKey()).toBe(false);
+  expect(secret[0]).toBe(1);
+});
+
 it("round-trips both testnet key versions and preserves child versions", () => {
   const key = ErgoHDKey.fromMasterSeed(new Uint8Array(32).fill(7), "");
   for (const [encoded, version] of [

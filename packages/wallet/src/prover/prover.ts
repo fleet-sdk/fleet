@@ -115,8 +115,13 @@ function isKeyMap(keys: ErgoHDKey[] | KeyMap): keys is KeyMap {
 }
 
 export function generateProof(message: Uint8Array, key: ErgoHDKey): Uint8Array {
-  if (!key.privateKey) throw new Error("Private key is not present");
-  return sign(message, key.privateKey);
+  const secret = key.privateKey;
+  if (!secret) throw new Error("Private key is not present");
+  try {
+    return sign(message, secret);
+  } finally {
+    secret.fill(0);
+  }
 }
 
 function mapOutput(txId: string) {
