@@ -1,5 +1,7 @@
 import {
   ErgoMessage,
+  ErgoUnsignedInput,
+  ErgoUnsignedTransaction,
   Network,
   OutputBuilder,
   SGroupElement,
@@ -638,6 +640,71 @@ describe("Message signing", () => {
     const prover = new Prover();
     expect(() => prover.signMessage(message, neuteredKey as ErgoHDKey)).to.throw(
       "Private key is not present"
+    );
+  });
+});
+
+describe("Input contents validation", () => {
+  const key = ErgoHDKey.fromMnemonicSync(generateMnemonic());
+  const prover = new Prover();
+
+  const mockTx = () =>
+    new TransactionBuilder(height)
+      .from([
+        mockUTxO({ value: 1_000_000_000n, ergoTree: key.address.ergoTree }),
+        mockUTxO({ value: 1_000_000_000n, ergoTree: key.address.ergoTree })
+      ])
+      .withDataFrom(mockUTxO({ ergoTree: key.address.ergoTree }))
+      .to(new OutputBuilder(10_000_000n, externalAddress))
+      .configureSelector((selector) => selector.ensureInclusion("all"))
+      .sendChangeTo(key.address)
+      .payMinFee()
+      .build()
+      .toEIP12Object();
+
+  const forgeries = {
+    ergoTree: { ergoTree: `1b260108cd${hex.encode(key.publicKey)}7300` },
+    value: { value: "1000" },
+    assets: { assets: [{ tokenId: "00".repeat(32), amount: "1" }] },
+    additionalRegisters: { additionalRegisters: { R4: "0402" } }
+  };
+
+  it("Should sign if all contents match", () => {
+    const tx = mockTx();
+    expect(() => prover.signTransaction(tx, [key])).not.to.throw();
+    expect(() => prover.signInput(tx, 0, key)).not.to.throw();
+  });
+
+  it.each(Object.entries(forgeries))("Should throw if input's %s is forged", (_, forgery) => {
+    const tx = mockTx();
+    Object.assign(tx.inputs[1], forgery);
+    const error = `The contents of the input 1 don't match its box id: ${tx.inputs[1].boxId}`;
+
+    expect(() => prover.signTransaction(tx, [key])).to.throw(error);
+    expect(() => prover.signTransaction(tx, { 0: key, 1: key })).to.throw(error);
+    expect(() => prover.signInput(tx, 1, key)).to.throw(error);
+
+    // the proof of an honest input is also valid for the forged one
+    expect(() => prover.signInput(tx, 0, key)).to.throw(error);
+  });
+
+  it("Should throw if a data input is forged", () => {
+    const tx = mockTx();
+    Object.assign(tx.dataInputs[0], forgeries.value);
+    const error = "The contents of the data input 0 don't match its box id";
+
+    expect(() => prover.signTransaction(tx, [key])).to.throw(error);
+    expect(() => prover.signInput(tx, 0, key)).to.throw(error);
+  });
+
+  it("Should throw if an ErgoUnsignedTransaction has a forged input", () => {
+    // built directly, as TransactionBuilder already rejects forged inputs
+    const input = mockUTxO({ value: 1_000_000_000n, ergoTree: key.address.ergoTree });
+    const forged = new ErgoUnsignedInput({ ...input, value: 1000n });
+    const tx = new ErgoUnsignedTransaction([forged], [], []);
+
+    expect(() => prover.signTransaction(tx, [key])).to.throw(
+      "The contents of the input 0 don't match its box id"
     );
   });
 });

@@ -10,7 +10,7 @@ import {
   isHex,
   some
 } from "@fleet-sdk/common";
-import { ErgoMessage, ErgoUnsignedTransaction } from "@fleet-sdk/core";
+import { ErgoBox, ErgoMessage, ErgoUnsignedTransaction } from "@fleet-sdk/core";
 import { type ByteInput, blake2b256, ensureBytes, hex } from "@fleet-sdk/crypto";
 import { serializeBox, serializeTransaction } from "@fleet-sdk/serializer";
 import type { ErgoHDKey } from "../ergoHDKey";
@@ -30,6 +30,10 @@ export type Message =
   | Base58String;
 
 export interface ISigmaProver {
+  /**
+   * Signs all inputs of a transaction.
+   * @throws if the contents of any input or data input don't match its `boxId`
+   */
   signTransaction(unsignedTx: UnsignedTransaction, keys: ErgoHDKey[]): SignedTransaction;
 
   /**
@@ -38,6 +42,7 @@ export interface ISigmaProver {
    * @param inputIndex - zero-based index of the input in the transaction
    * @param key - key used to sign the input, it is not checked against the input's script
    * @throws if there is no input at `inputIndex` or if `key` has no private key
+   * @throws if the contents of any input or data input don't match its `boxId`
    */
   signInput(unsignedTx: UnsignedTransaction, inputIndex: number, key: ErgoHDKey): SignedInput;
   signMessage(message: ErgoMessage, key: ErgoHDKey): Uint8Array;
@@ -48,6 +53,8 @@ export class Prover implements ISigmaProver {
   signTransaction(message: UnsignedTransaction, keys: ErgoHDKey[] | KeyMap): SignedTransaction {
     const getKeyFor = buildKeyMapper(keys);
     const txData = flattenTransactionObject(message);
+    validateInputs(txData);
+
     const txBytes = serializeTransaction(txData).toBytes();
     const txId = hex.encode(blake2b256(txBytes));
 
@@ -65,6 +72,7 @@ export class Prover implements ISigmaProver {
     const txData = flattenTransactionObject(message);
     const input = txData.inputs[inputIndex];
     if (!input) throw new Error(`Input ${inputIndex} not found in the transaction`);
+    validateInputs(txData);
 
     return proveInput(input, serializeTransaction(txData).toBytes(), key);
   }
@@ -166,4 +174,18 @@ function mapOutput(txId: string) {
 
 function flattenTransactionObject(tx: UnsignedTransaction): EIP12UnsignedTransaction {
   return tx instanceof ErgoUnsignedTransaction ? tx.toEIP12Object() : tx;
+}
+
+/**
+ * Transaction bytes commit to box ids only, so mismatching contents would go unnoticed.
+ * All inputs must be checked, as a proof is valid for every input guarded by the same key.
+ */
+function validateInputs(tx: EIP12UnsignedTransaction): void {
+  for (const [index, box] of tx.inputs.entries()) ensureValidBox(box, `input ${index}`);
+  for (const [index, box] of tx.dataInputs.entries()) ensureValidBox(box, `data input ${index}`);
+}
+
+function ensureValidBox(box: Box<string>, label: string): void {
+  if (ErgoBox.validate(box)) return;
+  throw new Error(`The contents of the ${label} don't match its box id: ${box.boxId}`);
 }
