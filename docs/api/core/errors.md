@@ -103,7 +103,7 @@ More than `MAX_TOKENS_PER_BOX` (100) distinct tokens were added to one output.
 
 ### InsufficientTokenAmount
 
-`TokensCollection.remove()` was asked to subtract more of a token than the collection holds.
+`TokensCollection.remove()` was asked to subtract more of a token than the collection holds, or an output was built with a negative token amount.
 
 ### NotFoundError
 

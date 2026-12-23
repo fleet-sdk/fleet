@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "plugins/*"
+minimumReleaseAge: 10080
 allowBuilds:
   esbuild: true
 requiredScripts:

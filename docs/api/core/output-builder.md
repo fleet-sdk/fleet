@@ -84,7 +84,7 @@ addTokens(
 - **options.index**: position to insert at. Inserting at a position doesn't sum.
 - **Throws** `FleetError` if a token has no `tokenId`, and `MaxTokensOverflow` past 100 distinct entries.
 
-Tokens with amount `0` are dropped by `build()`.
+A negative `amount` subtracts from a token already in the output. The total isn't checked here: `build()` drops tokens that total `0` and throws `InsufficientTokenAmount` if a total is negative. To fail as soon as you subtract too much, use `tokens.remove(tokenId, amount)` through [`eject()`](#eject) instead.
 
 #### addNfts()
 
@@ -173,7 +173,7 @@ build(transactionInputs?: UnsignedInput[] | Box<Amount>[]): ErgoBoxCandidate
 ```
 
 - **transactionInputs**: required when minting, to determine the token ID from the first input.
-- **Throws** `InvalidRegistersPacking` for gaps in the registers, `UndefinedCreationHeight` without a height, and `UndefinedMintingContext` when minting without inputs.
+- **Throws** `InvalidRegistersPacking` for gaps in the registers, `UndefinedCreationHeight` without a height, `UndefinedMintingContext` when minting without inputs, and `InsufficientTokenAmount` if a token amount is negative.
 
 ### ErgoBoxCandidate
 

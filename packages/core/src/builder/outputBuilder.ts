@@ -21,7 +21,11 @@ import {
 } from "@fleet-sdk/common";
 import { utf8 } from "@fleet-sdk/crypto";
 import { SByte, SColl, type SConstant, estimateBoxSize } from "@fleet-sdk/serializer";
-import { InvalidRegistersPacking, UndefinedCreationHeight } from "../errors";
+import {
+  InsufficientTokenAmount,
+  InvalidRegistersPacking,
+  UndefinedCreationHeight
+} from "../errors";
 import { ErgoAddress, type ErgoBox, ErgoTree, type ErgoUnsignedInput } from "../models";
 import { type TokenAddOptions, TokensCollection } from "../models/collections/tokensCollection";
 import { ErgoBoxCandidate } from "../models/ergoBoxCandidate";
@@ -207,7 +211,15 @@ export class OutputBuilder {
       throw new Error("A minted token must have a positive amount.");
     }
 
-    const tokens = this.assets.toArray(transactionInputs?.[0]?.boxId).filter((x) => x.amount > _0n);
+    const tokens = this.assets.toArray(transactionInputs?.[0]?.boxId).filter((token) => {
+      if (token.amount < _0n) {
+        throw new InsufficientTokenAmount(
+          `Token '${token.tokenId}' has a negative amount in the output: ${token.amount}.`
+        );
+      }
+
+      return token.amount > _0n;
+    });
 
     this.#registers = this.#resolveRegisters();
 

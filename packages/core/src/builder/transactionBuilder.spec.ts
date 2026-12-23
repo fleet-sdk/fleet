@@ -6,7 +6,7 @@ import { SByte, SColl, estimateBoxSize } from "@fleet-sdk/serializer";
 import { invalidBoxes, manyTokensBoxes, regularBoxes } from "_test-vectors";
 import { mockUTxO } from "packages/mock-chain/src";
 import { describe, expect, it, vi } from "vitest";
-import { InsufficientInputs, InvalidInput } from "../errors";
+import { InsufficientInputs, InsufficientTokenAmount, InvalidInput } from "../errors";
 import { MalformedTransaction } from "../errors/malformedTransaction";
 import { NonStandardizedMinting } from "../errors/nonStandardizedMinting";
 import { NotAllowedTokenBurning } from "../errors/notAllowedTokenBurning";
@@ -1632,6 +1632,24 @@ describe("Token burning", () => {
     expect(() => {
       builder.build();
     }).toThrow(NotAllowedTokenBurning);
+  });
+
+  it("Should report a negative output token total instead of token burning", () => {
+    const tokenId = "0cd8c9f416e5b1ca9f986a7f10a84191dfb85941619e49e53c0dc30ebf83324b";
+
+    for (const value of [SAFE_MIN_BOX_VALUE, estimateMinBoxValue()]) {
+      const builder = new TransactionBuilder(height)
+        .from(regularBoxes)
+        .to(
+          new OutputBuilder(value, a1.address)
+            .addTokens({ tokenId, amount: 10n })
+            .addTokens({ tokenId, amount: -15n })
+        )
+        .payFee(RECOMMENDED_MIN_FEE_VALUE)
+        .sendChangeTo(a2.address);
+
+      expect(() => builder.build()).toThrow(InsufficientTokenAmount);
+    }
   });
 
   it("Should fail if trying to burn ERG", () => {

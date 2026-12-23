@@ -3,6 +3,7 @@ import { SBool, SInt, estimateBoxSize } from "@fleet-sdk/serializer";
 import { regularBoxes } from "_test-vectors";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  InsufficientTokenAmount,
   InvalidRegistersPacking,
   UndefinedCreationHeight,
   UndefinedMintingContext
@@ -626,6 +627,33 @@ describe("Building", () => {
 
     expect(candidate.assets).toHaveLength(1);
     expect(candidate.assets).to.deep.equal([{ tokenId: tokenA, amount: 50n }]);
+  });
+
+  it("Should subtract tokens when adding negative amounts", () => {
+    const output = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height)
+      .addTokens([
+        { tokenId: tokenA, amount: 10n },
+        { tokenId: tokenB, amount: 10n }
+      ])
+      .addTokens([
+        { tokenId: tokenA, amount: -4n },
+        { tokenId: tokenB, amount: -10n }
+      ]);
+
+    expect(output.build().assets).toEqual([{ tokenId: tokenA, amount: 6n }]);
+  });
+
+  it("Should fail on build if a token total is negative", () => {
+    const output = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height)
+      .addTokens({ tokenId: tokenA, amount: 10n })
+      .addTokens({ tokenId: tokenA, amount: -15n });
+
+    expect(() => output.build()).toThrow(InsufficientTokenAmount);
+    expect(() => output.build()).toThrow(`Token '${tokenA}' has a negative amount`);
+
+    // the total is only checked on build, so it can still be brought back
+    output.addTokens({ tokenId: tokenA, amount: 6n });
+    expect(output.build().assets).toEqual([{ tokenId: tokenA, amount: 1n }]);
   });
 
   it("Should reject non-positive minted token amount and filter zero ordinary tokens when minting", () => {

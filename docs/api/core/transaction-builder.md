@@ -202,7 +202,7 @@ build(): ErgoUnsignedTransaction
   - `NotAllowedTokenBurning` if tokens would be burned without `burnTokens()` or `allowTokenBurning()`.
   - `InvalidInput` if a selected input's `boxId` doesn't match its contents.
   - `NonStandardizedMinting` if a token minted in this transaction appears in more than one output.
-  - `InvalidRegistersPacking` or `UndefinedCreationHeight` from an output.
+  - `InvalidRegistersPacking`, `UndefinedCreationHeight`, or `InsufficientTokenAmount` from an output.
   - `DuplicateInputSelectionError` if a custom strategy selects a box twice.
 
 ### TransactionBuilderSettings
