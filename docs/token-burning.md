@@ -31,7 +31,7 @@ transaction.burning; // { nanoErgs: 0n, tokens: [{ tokenId: GAME_GOLD, amount: 1
 
 The builder selects inputs that hold at least 100 units, burns exactly 100, and returns the rest in the change. No outputs are needed besides the fee and change.
 
-`burnTokens()` accepts one token or an array, and you can combine it with regular outputs in the same transaction. If the inputs don't hold enough of the token, `build()` throws `InsufficientInputs`.
+Amounts must be greater than zero. `burnTokens()` accepts one token or an array, and you can combine it with regular outputs in the same transaction. If the inputs don't hold enough of the token, `build()` throws `InsufficientInputs`.
 
 Burning is permanent and can't be reversed. Fleet only lets you burn what you declare, so double-check token IDs and amounts before asking the user to sign. A wallet shows burned tokens in its confirmation screen, but users don't always read it.
 

@@ -88,7 +88,7 @@ Fleet also writes the [EIP-4](https://github.com/ergoplatform/eips/blob/master/e
 
 Because there is only one first input, a transaction can mint only one new token. `build()` throws a `MalformedTransaction` error if two outputs call `mintToken()`. It also refuses a transaction that sends part of the freshly minted token to a second output in the same transaction. Mint into one box, then distribute the token in a [later transaction](/guide/chaining-transactions).
 
-The amount is the whole supply, forever. Nothing can mint more of the same token ID later, so decide on the supply and decimals before you build.
+The amount must be greater than zero, and it is the whole supply, forever. Nothing can mint more of the same token ID later, so decide on the supply and decimals before you build.
 
 ## Next Steps
 

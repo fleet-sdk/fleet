@@ -59,7 +59,7 @@ Because every package shares the types in `@fleet-sdk/common`, a box returned by
 
 ## Where Your Code Runs
 
-The core packages are pure TypeScript with no native dependencies and are tested in Node.js, Bun, browser (`happy-dom`), and edge runtimes. They ship as both ES modules and CommonJS, and they are tree-shakeable.
+The core packages are pure TypeScript with no native dependencies and are tested in Node.js (22 or later), Bun, browser (`happy-dom`), and edge runtimes. They ship as both ES modules and CommonJS, and they are tree-shakeable.
 
 `@fleet-sdk/compiler` and `@fleet-sdk/mock-chain` depend on [Sigma.js](https://github.com/ergoplatform/sigmastate-interpreter) (`sigmastate-js`), the reference interpreter compiled to JavaScript. They are much larger, so keep them in build tools and tests rather than in browser bundles.
 

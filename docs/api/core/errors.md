@@ -43,7 +43,7 @@ The transaction would burn tokens that weren't declared with `burnTokens()`, and
 
 ### MalformedTransaction
 
-The transaction breaks a protocol rule: more than one token minted, or ERG burned. The message starts with `Malformed transaction:`.
+The transaction breaks a protocol rule: no inputs or outputs, more than one token minted, or ERG burned. The message starts with `Malformed transaction:`.
 
 ```ts
 class MalformedTransaction extends Error {
@@ -63,7 +63,7 @@ class InvalidInput extends Error {
 
 ### InvalidAddress
 
-A base58 address failed checksum or public key validation.
+A base58 address failed validation: a bad checksum or public key, an unknown network or address type, or a P2SH hash of the wrong length.
 
 ```ts
 class InvalidAddress extends Error {

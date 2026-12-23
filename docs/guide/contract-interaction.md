@@ -84,7 +84,7 @@ new TransactionBuilder(height)
 
 Keys are context variable IDs (`0`–`255`), and values are Sigma constants, the same kind you put in [registers](/guide/registers). Calling `setContextExtension()` again merges new variables with existing ones.
 
-Context extensions are part of the serialized transaction, so they're covered by the transaction ID and by the bytes the signer signs. Set them before asking for a signature; changing them afterwards invalidates it.
+Context extensions are part of the serialized transaction, so they're covered by the transaction ID and by the bytes the signer signs. Set them before calling `build()`: the built transaction keeps its own copy of each input, so changing an input afterwards has no effect on it.
 
 ## Caveats
 

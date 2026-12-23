@@ -77,10 +77,10 @@ Named constants accept the same Sigma constants you use for [registers](/guide/r
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `version` | `1` | ErgoTree version, written in the header. Version 1 always includes the tree size. |
+| `version` | `1` | ErgoTree version, from 0 to 3, written in the header. Versions above 0 always include the tree size. |
 | `segregateConstants` | `true` | Store constants in a separate list instead of inline, so they can be replaced later without recompiling. |
 | `includeSize` | `false` | Version 0 only: include the tree size in the header. |
-| `network` | `"mainnet"` | The network used when the script refers to addresses (`PK("9…")`) and for the returned tree's default address encoding. |
+| `network` | `"mainnet"` | `"mainnet"`, `"testnet"`, or a `Network` value. The network used when the script refers to addresses (`PK("9…")`) and for the returned tree's default address encoding. |
 | `map` | `{}` | Named constants, as above. |
 
 ## Reusing a Contract with Different Values

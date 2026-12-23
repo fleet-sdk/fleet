@@ -78,7 +78,7 @@ Each constructor called with a value returns an `SConstant`; called without one,
 | `SLong(value)` | `Long` | `bigint \| string` | `bigint` |
 | `SBigInt(value)` | `BigInt` | `bigint \| string` | `bigint` |
 | `SGroupElement(value)` | `GroupElement` | `Uint8Array \| string` (33-byte point) | `Uint8Array` |
-| `SSigmaProp(value)` | `SigmaProp` | `SConstant` of `SGroupElement` | `Uint8Array` |
+| `SSigmaProp(value)` | `SigmaProp` | `SConstant` of `SGroupElement` | `Uint8Array`: the public key for a single-key proposition (`proveDlog`), or the serialized proposition for any other |
 | `SUnit()` | `Unit` | nothing | `undefined` |
 | `SColl(type, elements)` | `Coll[T]` | array of `T`; for `SByte`, also `Uint8Array` or hex | array, or `Uint8Array` for bytes |
 | `SPair(left, right)` | `(A, B)` | two constants, or two type constructors | `[A, B]` |
@@ -221,7 +221,7 @@ function serializeBox(
 function deserializeBox(input: ByteInput | SigmaByteReader): BoxCandidate<bigint> | Box<bigint>
 ```
 
-Computes `boxId` from the bytes read.
+Computes `boxId` from the bytes read. Handles boxes with any ErgoTree, whether or not the tree declares its size.
 
 ### deserializeEmbeddedBox()
 
@@ -249,7 +249,7 @@ function estimateBoxSize(box: Box<Amount> | BoxCandidate<Amount>, withValue?: Am
 
 ### serializeTransaction()
 
-Serializes a signed or unsigned transaction.
+Serializes a signed or unsigned transaction. Throws for context extension variable IDs outside 0–127.
 
 ```ts
 function serializeTransaction(transaction: UnsignedTransaction | SignedTransaction): SigmaByteWriter
@@ -257,7 +257,7 @@ function serializeTransaction(transaction: UnsignedTransaction | SignedTransacti
 
 ### deserializeTransaction()
 
-Reads a transaction, computing its ID and output box IDs.
+Reads a transaction, computing its ID and output box IDs. If any input has a proof, all inputs are returned as signed. Throws if bytes are left over after the transaction.
 
 ```ts
 function deserializeTransaction<T extends UnsignedTransaction | SignedTransaction>(input: ByteInput): T
@@ -292,9 +292,11 @@ Low-level serializer for type descriptors.
 ```ts
 const typeSerializer: {
   serialize(type: SType, writer: SigmaByteWriter): void;
-  deserialize(reader: SigmaByteReader): SType;
+  deserialize(reader: SigmaByteReader, firstByte?: number): SType;
 };
 ```
+
+- **firstByte**: the type code, if you already read it from the reader.
 
 ## Byte Readers and Writers
 
@@ -305,7 +307,7 @@ Writes Ergo's binary encodings into a fixed-size buffer. Methods return the writ
 ```ts
 class SigmaByteWriter {
   constructor(length: number); // maximum size in bytes; writing past it throws
-  // writeI16/I32/I64/I256 throw RangeError for values outside their range
+  // integer methods throw RangeError for values outside their range
   readonly length: number; // bytes written so far
   write(byte: number): SigmaByteWriter;
   writeBool(value: boolean): SigmaByteWriter;
@@ -313,13 +315,15 @@ class SigmaByteWriter {
   writeHex(bytesHex: string): SigmaByteWriter;
   writeUInt(value: number): SigmaByteWriter; // VLQ
   writeBigUInt(value: bigint): SigmaByteWriter; // VLQ
+  writeI8(value: number): SigmaByteWriter; // single byte, two's complement
   writeI16(value: number): SigmaByteWriter; // zig-zag + VLQ
   writeI32(value: number): SigmaByteWriter; // zig-zag + VLQ
   writeI64(value: bigint): SigmaByteWriter; // zig-zag + VLQ
   writeI256(value: bigint): SigmaByteWriter; // length-prefixed two's complement
   writeBits(bits: ArrayLike<boolean>): SigmaByteWriter;
   writeOption<T>(value: T | undefined, processor: (writer: SigmaByteWriter) => void): SigmaByteWriter;
-  writeArray<T>(items: T[], serializer: (writer: SigmaByteWriter, item: T) => void): SigmaByteWriter;
+  writeArray<T>(items: T[], serializer: (writer: SigmaByteWriter, item: T) => void): SigmaByteWriter; // VLQ length
+  writeU8PrefixedArray<T>(items: T[], serializer: (writer: SigmaByteWriter, item: T) => void): SigmaByteWriter; // single-byte length, up to 255 items
   writeChecksum(length?: number, hashFn?: (bytes: Uint8Array) => Uint8Array): SigmaByteWriter;
   encode<T>(coder: Coder<Uint8Array, T>): T;
   toBytes(): Uint8Array;
@@ -328,7 +332,7 @@ class SigmaByteWriter {
 
 ### SigmaByteReader
 
-Reads Ergo's binary encodings. Each read advances the cursor.
+Reads Ergo's binary encodings. Each read advances the cursor. Reading past the end throws `RangeError`.
 
 ```ts
 class SigmaByteReader {
@@ -349,7 +353,8 @@ class SigmaByteReader {
   readI256(): bigint;
   readOption<T>(processor: (reader: SigmaByteReader) => T): T | undefined;
   readRemainingBytes(): Uint8Array;
-  readArray<T>(readFn: (reader: SigmaByteReader, index: number) => T): T[];
+  readArray<T>(readFn: (reader: SigmaByteReader, index: number) => T): T[]; // VLQ length
+  readU8PrefixedArray<T>(readFn: (reader: SigmaByteReader, index: number) => T): T[]; // single-byte length
   peek(count: number, offset?: number): Uint8Array;
   match(bytes: Uint8Array, offset?: number): boolean;
 }

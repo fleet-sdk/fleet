@@ -6,7 +6,7 @@ This page takes you from an empty project to a real, unsigned Ergo transaction b
 
 ## Requirements
 
-- Node.js 18 or later, Bun, or any modern browser. The packages declare `"node": ">=18"`.
+- Node.js 22 or later, Bun, or any modern browser. The packages declare `"node": ">=22"`.
 - A package manager: npm, pnpm, yarn, or bun.
 - An Ergo address you control, if you want to sign and send the transaction at the end. A browser wallet such as [Nautilus](https://github.com/nautls/nautilus-wallet) gives you one.
 
@@ -69,7 +69,7 @@ Run it:
 
 ::: code-group
 
-```bash [Node.js 23.6+]
+```bash [Node.js 22.18+]
 node send.ts
 ```
 

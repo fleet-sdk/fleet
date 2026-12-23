@@ -6,7 +6,7 @@ Off-chain code decides what users are asked to sign. Mistakes here don't cause a
 
 ## Sending to the Wrong Network or a Mistyped Address
 
-`validateAddress()` catches typos through the checksum, but a testnet address passes it, and text that isn't base58 makes it throw. Check the network explicitly and treat exceptions as invalid input. See [Checking an Address Before Using It](/guide/addresses#checking-an-address-before-using-it).
+`validateAddress()` catches typos through the checksum, but a testnet address passes it. Check the network explicitly. See [Checking an Address Before Using It](/guide/addresses#checking-an-address-before-using-it).
 
 ## Trusting Box Data You Didn't Create
 

@@ -182,7 +182,7 @@ new TransactionBuilder(height)
 
 By default, change tokens are split across boxes of at most 100 distinct tokens each, and surplus ERG is added to the first change box. Isolating ERG helps hardware wallets such as Ledger, which limit how many tokens a single transaction can show.
 
-The other settings control token burning and are covered in [Burning Tokens](/token-burning).
+`setValuePerByte()` changes the rate used for the minimum value of change boxes; see [Change Boxes Cost ERG Too](/best-practices/fees#change-boxes-cost-erg-too). The other settings control token burning and are covered in [Burning Tokens](/token-burning).
 
 ## Next Steps
 

@@ -41,10 +41,12 @@ class ErgoHDKey {
 
 The constructor accepts a `@scure/bip32` `HDKey` or key options. Most code uses the static factories.
 
+The key owns copies of the key material you pass in. The source `HDKey` or buffers are left untouched, so wipe them yourself when you no longer need them.
+
 | Property | Type | Description |
 | --- | --- | --- |
 | `publicKey` | `Uint8Array` | 33-byte compressed public key. |
-| `privateKey` | `Uint8Array \| undefined` | 32-byte private key, if present. |
+| `privateKey` | `Uint8Array \| undefined` | 32-byte private key, if present. Each read returns a new copy; wipe it after use. |
 | `chainCode` | `Uint8Array \| undefined` | Chain code, if present. |
 | `extendedPublicKey` | `string` | Base58check-encoded extended public key (xpub). |
 | `extendedPrivateKey` | `string` | Base58check-encoded extended private key. Throws if the key has no private key. |
@@ -120,7 +122,7 @@ derive(path: string): ErgoHDKey
 
 #### wipePrivateData()
 
-Removes the private key from this instance and returns it as a public-only key.
+Wipes the private key held by this instance and returns the instance as a public-only key. It doesn't reach the `HDKey` or buffers the key was created from, or copies you already read from `privateKey` or `extendedPrivateKey`.
 
 ```ts
 wipePrivateData(): ErgoHDKey // without privateKey and extendedPrivateKey
@@ -128,8 +130,10 @@ wipePrivateData(): ErgoHDKey // without privateKey and extendedPrivateKey
 
 #### hasPrivateKey()
 
+`true` if the key has a private key. It says nothing about the chain code; use [`isExtended()`](#isextended) for that.
+
 ```ts
-hasPrivateKey(): boolean // narrows to a key with privateKey and chainCode
+hasPrivateKey(): boolean // narrows to a key with privateKey
 ```
 
 #### isNeutered()
@@ -173,9 +177,9 @@ signTransaction(message: UnsignedTransaction, keys: ErgoHDKey[] | KeyMap): Signe
 ```
 
 - **message**: an `ErgoUnsignedTransaction` or an EIP-12 transaction object.
-- **keys**: an array of keys, or a [`KeyMap`](#keymap) assigning keys to input indices. With one key, it signs every input. With several, each input gets the key whose public key appears in the input's ErgoTree or registers.
+- **keys**: an array of keys, or a [`KeyMap`](#keymap) assigning keys to input indices. Keys in an array only sign P2PK inputs, matched by address. Inputs guarded by any other script need an explicit `KeyMap` entry, even when you pass a single key.
 - **Returns** the signed transaction, with output box IDs.
-- **Throws** if no key matches an input, or a key has no private key.
+- **Throws** if an input has no matching key, a key has no private key, or the contents of any input or data input don't match its `boxId`.
 
 **Example**
 
@@ -195,6 +199,21 @@ const unsigned = new TransactionBuilder(height)
 const signed = new Prover().signTransaction(unsigned, [key]);
 ```
 
+#### signInput()
+
+Signs one input of a transaction, for example when different parties sign different inputs.
+
+```ts
+signInput(message: UnsignedTransaction, inputIndex: number, key: ErgoHDKey): SignedInput
+```
+
+- **inputIndex**: zero-based position of the input in the transaction.
+- **key**: the key to sign with. It isn't checked against the input's script.
+- **Returns** the input's `boxId` and `spendingProof`.
+- **Throws** if there's no input at `inputIndex`, the key has no private key, or the contents of any input or data input don't match its `boxId`.
+
+Related: [Signing One Input at a Time](/guide/keys-and-signing#signing-one-input-at-a-time).
+
 #### signMessage()
 
 Signs an [`ErgoMessage`](/api/core/models#ergomessage).
@@ -211,8 +230,8 @@ Verifies a proof against a message and a public key.
 verify(message: Message, proof: ByteInput, publicKey: ErgoHDKey | Uint8Array): boolean
 ```
 
-- **message**: an `ErgoMessage`, its base58 encoding, raw bytes or hex, an `ErgoUnsignedTransaction`, an EIP-12 transaction, or a signed transaction.
-- **Throws** `FleetError` for an invalid public key.
+- **message**: an `ErgoMessage`, its base58 encoding, raw bytes or hex, an `ErgoUnsignedTransaction`, an unsigned transaction object (minimal or EIP-12), or a signed transaction.
+- **Returns** `false` for an invalid proof or public key.
 
 ### generateProof()
 
@@ -231,6 +250,7 @@ The interface `Prover` implements.
 ```ts
 interface ISigmaProver {
   signTransaction(unsignedTx: UnsignedTransaction, keys: ErgoHDKey[]): SignedTransaction;
+  signInput(unsignedTx: UnsignedTransaction, inputIndex: number, key: ErgoHDKey): SignedInput;
   signMessage(message: ErgoMessage, key: ErgoHDKey): Uint8Array;
   verify(message: Message, proof: Uint8Array, publicKey: ErgoHDKey | Uint8Array): boolean;
 }
@@ -245,14 +265,14 @@ interface ISigmaProver {
 | `PrivateKeyOptions` | `HDKeyOptions & { privateKey: Uint8Array }` |
 | `PublicKeyOptions` | `HDKeyOptions & { publicKey: Uint8Array }` |
 | `UnsignedTransaction` | `EIP12UnsignedTransaction \| ErgoUnsignedTransaction`. Differs from the `UnsignedTransaction` type in `@fleet-sdk/common`. |
-| `Message` | `SignedTransaction \| ErgoUnsignedTransaction \| UnsignedTransaction \| ErgoMessage \| ByteInput \| Base58String` |
+| `Message` | `SignedTransaction \| ErgoUnsignedTransaction \| UnsignedTransaction \| ErgoMessage \| ByteInput \| Base58String`, or the minimal `UnsignedTransaction` from `@fleet-sdk/common` |
 
 ### KeyMap
 
-Assigns keys to inputs by index. Keys in `_` are matched to the remaining inputs by public key.
+Assigns keys to inputs by index. Use `null` for an input that needs no proof; its `proofBytes` is left empty. Keys in `_` are matched to the remaining P2PK inputs by address.
 
 ```ts
-type KeyMap = Record<number, ErgoHDKey> & { _?: ErgoHDKey[] };
+type KeyMap = Record<number, ErgoHDKey | null> & { _?: ErgoHDKey[] };
 ```
 
 ## Word Lists

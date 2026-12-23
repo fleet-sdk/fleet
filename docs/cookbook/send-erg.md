@@ -10,11 +10,7 @@
 import { ErgoAddress, InsufficientInputs, Network, OutputBuilder, TransactionBuilder, validateAddress } from "@fleet-sdk/core";
 
 function isMainnetAddress(text: string): boolean {
-  try {
-    return validateAddress(text) && ErgoAddress.getNetworkType(text) === Network.Mainnet;
-  } catch {
-    return false;
-  }
+  return validateAddress(text) && ErgoAddress.getNetworkType(text) === Network.Mainnet;
 }
 
 /** Sends `nanoErgs` (1 ERG = 1_000_000_000n) to `recipient` and returns the transaction ID. */

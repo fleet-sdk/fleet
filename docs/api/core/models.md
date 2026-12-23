@@ -147,18 +147,21 @@ Encodes the address's script as a P2SH address. Returns the address itself if it
 toP2SH(network?: Network): Base58String
 ```
 
+- **Throws** if the script's constants are segregated, because the P2SH hash can't be derived from such a tree. To get a P2SH address for a compiled contract, compile it with `segregateConstants: false`.
+
+Versions before 0.13.0 returned wrong addresses; see [Migration](/migration#p2sh-addresses).
+
 ### validateAddress()
 
-Checks a base58 address's checksum and, for P2PK, its public key.
+Checks a base58 address's network, type, checksum, and content: the public key for P2PK, and the hash length for P2SH.
 
 ```ts
 function validateAddress(encodedAddress: Base58String): boolean
 ```
 
-- **Returns** `false` for a bad checksum or key.
-- **Throws** for text that isn't valid base58, including an empty string.
+- **Returns** `false` for anything that isn't a valid address, including empty strings, text that isn't base58, and encoded message hashes.
 
-It doesn't check the network. See [Checking an Address Before Using It](/guide/addresses#checking-an-address-before-using-it).
+It accepts addresses of both networks. See [Checking an Address Before Using It](/guide/addresses#checking-an-address-before-using-it).
 
 ## ErgoTrees
 
@@ -344,6 +347,8 @@ class ErgoUnsignedTransaction {
 | `burning` | `BoxSummary` | ERG and tokens in the inputs but not the outputs, excluding a token being minted. |
 | `child` | `ErgoUnsignedTransaction \| undefined` | The next transaction in a chain. |
 
+The transaction can't be changed after it's built. `inputs`, `dataInputs`, `outputs`, and `change` return copies, so modifying them doesn't affect it.
+
 #### toEIP12Object()
 
 Returns the transaction in the EIP-12 format browser wallets sign, with full input boxes.
@@ -407,7 +412,7 @@ class ErgoMessage {
 }
 ```
 
-- **Throws** if neither `data` nor `hash` is given.
+- **Throws** if neither `data` nor `hash` is given, or `hash` isn't 32 bytes long.
 
 | Property | Type | Description |
 | --- | --- | --- |
@@ -417,7 +422,7 @@ class ErgoMessage {
 
 | Method | Description |
 | --- | --- |
-| `ErgoMessage.fromData(data, network?)` | Static. Creates a message from data. Strings are treated as hex if they're valid hex, otherwise as UTF-8 text; objects are JSON-encoded. |
+| `ErgoMessage.fromData(data, network?)` | Static. Creates a message from data. Strings are treated as binary if they're raw hex of even length, otherwise (including `0x`-prefixed strings) as UTF-8 text; pass a `Uint8Array` to be explicit. Objects are JSON-encoded. |
 | `ErgoMessage.decode(encodedHash)` | Static. Parses an encoded hash. The result has no data. Throws for invalid encodings. |
 | `ErgoMessage.fromBase58(encodedHash)` | Static. Same as `decode()`. |
 | `encode(network?)` / `toString(network?)` | Encodes the hash as base58. |

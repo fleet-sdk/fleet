@@ -98,10 +98,10 @@ Mints a new token in this output. Its ID is set to the first input's box ID when
 mintToken(token: NewToken<Amount>): OutputBuilder
 ```
 
-- **token.amount**: total supply in base units.
+- **token.amount**: total supply in base units. Must be greater than zero.
 - **token.name**, **token.description**, **token.decimals**: EIP-4 metadata, written to `R4`, `R5`, and `R6` as UTF-8 if the output has no registers of its own.
 - **token.tokenId**: optional. Leave unset; the builder fills it in.
-- **Throws** `FleetError` if the output already mints a token.
+- **Throws** `FleetError` if the output already mints a token, and `RangeError` if the amount is zero or negative.
 
 Related: [Minting a New Token](/guide/tokens#minting-a-new-token).
 
@@ -141,9 +141,17 @@ Calls a function with direct access to the output's `TokensCollection`.
 eject(ejector: (context: { tokens: TokensCollection }) => void): OutputBuilder
 ```
 
+#### clone()
+
+Returns an independent copy, including the value (or value callback), tokens, minting data, registers, creation height, and flags.
+
+```ts
+clone(): OutputBuilder
+```
+
 #### estimateSize()
 
-Estimates the serialized size of the output in bytes.
+Estimates the serialized size of the output in bytes, including the EIP-4 registers Fleet adds when minting.
 
 ```ts
 estimateSize(value?: bigint): number

@@ -90,7 +90,7 @@ reader.readUInt(); // 1899676
 reader.readBytes(2); // Uint8Array [202, 254]
 ```
 
-The writer's constructor takes the maximum buffer size in bytes. Writing past it throws.
+The writer's constructor takes the maximum buffer size in bytes. Writing past it throws, and so does reading past the end of the input.
 
 ## Next Steps
 

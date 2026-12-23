@@ -132,7 +132,7 @@ Reuse one chain across tests and reset it in `beforeEach`. `clearUTxOSet()` empt
 
 ## Caveats
 
-- **Height moves on its own.** Each successful `execute()` mines a block, so `chain.height` increases by one. Build transactions with the current `chain.height` right before executing them.
+- **Height moves on its own.** Contracts see `HEIGHT` equal to `chain.height`, and each successful `execute()` mines a block, so it then increases by one. Build transactions with the current `chain.height` right before executing them.
 - **Boxes for unknown ErgoTrees disappear.** Outputs whose ErgoTree doesn't belong to any party, such as the miner fee, aren't tracked. Add a non-keyed party for any contract whose boxes you want to inspect.
 - **The mock chain is heavy.** It loads Sigma.js, so keep it in development dependencies.
 

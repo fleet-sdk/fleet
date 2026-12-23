@@ -46,7 +46,15 @@ The trade-off: a box at exactly the minimum leaves no margin. Contracts that req
 
 ## Change Boxes Cost ERG Too
 
-When the change includes tokens, each change box needs its own minimum value. The builder accounts for this automatically, adding inputs if the remaining ERG can't cover the change boxes. That's why a token transfer may select more inputs than the payment alone requires, and why a wallet with plenty of tokens but almost no ERG can fail with `InsufficientInputs`.
+Every change box needs its own minimum value, whether it holds tokens or only ERG. The builder accounts for this automatically, adding inputs if the remaining ERG can't cover the change boxes. That's why a token transfer may select more inputs than the payment alone requires, and why a wallet with plenty of tokens but almost no ERG can fail with `InsufficientInputs`.
+
+It also applies to plain payments. If paying would leave less than about 0.00003 ERG as change, the builder adds another input, or throws `InsufficientInputs` if there isn't one. Inputs that match the outputs and fee exactly need no change box.
+
+The minimum is calculated at 360 nanoERG per byte. If the network parameter changes, or you want a margin, set another rate for change boxes:
+
+```ts
+new TransactionBuilder(height).configure((settings) => settings.setValuePerByte(500n));
+```
 
 ## Planning for Storage Rent
 

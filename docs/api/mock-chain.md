@@ -24,8 +24,8 @@ class MockChain {
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `height` | `number` | Current height. |
-| `timestamp` | `number` | Current timestamp in milliseconds. |
+| `height` | `number` | Current height, and the value of `HEIGHT` in contracts run by `execute()`. |
+| `timestamp` | `number` | Current timestamp in milliseconds, also seen by contracts. |
 | `parties` | `MockChainParty[]` | Registered parties. |
 | `assetsMetadata` | `AssetMetadataMap` | Names and decimals used when logging balances. Key `"nanoerg"` is ERG. |
 
@@ -80,7 +80,7 @@ execute(
 - **Returns** `true` on success.
 - **Throws** the interpreter's error on failure, unless `throw: false`.
 
-Outputs whose ErgoTree matches no party are not tracked.
+New boxes get their final `transactionId`, `index`, and `boxId`. Outputs whose ErgoTree matches no party are not tracked. The transaction object you pass isn't modified.
 
 #### newBlock()
 
@@ -179,6 +179,7 @@ function execute(
 ): TransactionExecutionResult
 ```
 
+- **parameters.context**: a custom context. Its headers must include `unparsedBytes`, and each `id` must be the hash of the header's contents. Create it with [`mockBlockchainStateContext()`](#mockblockchainstatecontext) to meet both rules.
 - **Throws** if a key has no private key. Validation failures are returned as `{ success: false, reason }`.
 
 ### mockUTxO()
@@ -202,10 +203,21 @@ const box = mockUTxO({
 
 ### mockHeaders()
 
-Creates consecutive block headers in ascending height order, ending at `fromHeight + count`.
+Creates consecutive block headers from newest to oldest, starting at `options.fromHeight` (default `count`). Each `id` is computed from the header's contents, and each `parentId` is the ID of the header one block below.
 
 ```ts
 function mockHeaders(count: number, options?: HeaderMockingOptions): Header[]
+```
+
+- **options.fromHeight**, **options.fromTimestamp**: height and timestamp of the newest header. Older headers go back one block and two minutes at a time.
+- **options.parentId**: parent of the oldest header. Default random.
+
+**Example**
+
+```ts
+import { mockHeaders } from "@fleet-sdk/mock-chain";
+
+mockHeaders(3, { fromHeight: 100 }).map((header) => header.height); // [100, 99, 98]
 ```
 
 ### mockBlockchainStateContext()

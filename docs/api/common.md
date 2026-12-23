@@ -139,6 +139,8 @@ Splits an array into arrays of at most `size` elements.
 function chunk<T>(array: T[], size: number): T[][]
 ```
 
+- **Throws** `RangeError` if `size` isn't a positive integer.
+
 #### orderBy()
 
 Returns a sorted copy.
@@ -450,7 +452,7 @@ function concatBytes(...arrays: Uint8Array[]): Uint8Array
 
 #### isHex()
 
-Whether a string is an even-length hex string.
+Whether a string is non-empty, even-length, raw hex. Strings with a `0x` prefix or surrounding whitespace return `false`.
 
 ```ts
 function isHex(value?: string): boolean

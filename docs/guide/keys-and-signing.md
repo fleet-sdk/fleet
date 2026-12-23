@@ -81,7 +81,7 @@ watchOnly.hasPrivateKey(); // false
 watchOnly.deriveChild(0).address.encode(); // same as firstKey's address
 ```
 
-To remove the private key from a key in memory, call `wipePrivateData()`.
+To remove the private key from a key in memory, call `wipePrivateData()`. It wipes that instance only: keys derived from it, and copies you read from `privateKey`, have to be wiped separately.
 
 ## Signing a Transaction
 
@@ -103,11 +103,27 @@ const signed = new Prover().signTransaction(unsigned, [firstKey]);
 
 The result is a `SignedTransaction` ready for [submission through a provider](/guide/blockchain-providers#submitting-a-signed-transaction). Its `id` equals the unsigned transaction's `id`.
 
-With several keys, the prover matches each input to a key by looking for the key's public key in the input's ErgoTree and registers. When it can't find a match, it throws. To assign keys explicitly, pass a map from input index to key; keys in the `_` array are used for the remaining inputs:
+With an array of keys, the prover matches each P2PK input to the key that owns its address, and throws if it can't find one. Inputs guarded by a contract are never matched automatically, even with a single key. Assign those explicitly with a map from input index to key; keys in the `_` array are used for the remaining P2PK inputs:
 
 ```ts
 new Prover().signTransaction(unsigned, { 0: firstKey, _: [secondKey] });
 ```
+
+If a contract input needs no signature, map its index to `null` and its proof is left empty.
+
+Before signing, the prover checks that the contents of every input and data input match their `boxId`, and throws if any of them doesn't. A tampered box therefore can't trick you into signing away more than it claims to hold.
+
+### Signing One Input at a Time
+
+When inputs belong to different parties, each party can sign its own with `signInput()`, which takes the input's index and the key:
+
+```ts
+const signedInput = new Prover().signInput(unsigned, 0, firstKey);
+
+signedInput.spendingProof; // { proofBytes: "…", extension: {} }
+```
+
+Every party must sign the same transaction. Once all inputs are signed, combine them into a `SignedTransaction`. `signInput()` doesn't check that the key can spend the input.
 
 `Prover` only produces proofs for single public keys (`proveDlog`), which covers P2PK boxes and contracts that require one signature. Inputs that need multi-signature or other sigma protocols must be signed elsewhere.
 

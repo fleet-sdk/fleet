@@ -10,7 +10,7 @@ The default strategy, `AccumulativeSelectionStrategy`, walks through your boxes 
 
 1. For each token the outputs need, it adds boxes holding that token until the amount is reached.
 2. If the ERG in those boxes isn't enough, it adds more boxes until the ERG target is reached.
-3. If the change box needs ERG to cover its own minimum value, it repeats the selection with a higher target.
+3. If the change can't cover the minimum value of its boxes, it repeats the selection with a higher target.
 
 This keeps transactions small and leaves the rest of the user's boxes untouched. If the boxes can't cover the target, `build()` throws `InsufficientInputs`.
 

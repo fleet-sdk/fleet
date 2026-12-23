@@ -128,6 +128,8 @@ Declares tokens to burn. The amounts are added to the selection target and exclu
 burnTokens(tokens: OneOrMore<TokenAmount<Amount>>): TransactionBuilder
 ```
 
+- **Throws** `RangeError` if an amount is zero or negative.
+
 Related: [Burning Tokens](/token-burning).
 
 #### configure()
@@ -189,10 +191,10 @@ Runs plugins, validates minting, selects inputs, creates change, and returns the
 build(): ErgoUnsignedTransaction
 ```
 
-- **Returns** an [`ErgoUnsignedTransaction`](/api/core/models#ergounsignedtransaction). Outputs are ordered: your outputs, then the fee, then change.
+- **Returns** an [`ErgoUnsignedTransaction`](/api/core/models#ergounsignedtransaction). Outputs are ordered: your outputs, then the fee, then change. The `OutputBuilder`s you passed to `to()` aren't modified, so you can reuse them.
 - **Throws**
-  - `InsufficientInputs` if the candidate inputs can't cover the outputs, fee, burns, and change.
-  - `MalformedTransaction` if more than one token is minted, or ERG would be burned (typically a missing change address).
+  - `InsufficientInputs` if the candidate inputs can't cover the outputs, fee, burns, and the minimum value of each change box.
+  - `MalformedTransaction` if there are no inputs or outputs, more than one token is minted, or ERG would be burned (typically a missing change address).
   - `NotAllowedTokenBurning` if tokens would be burned without `burnTokens()` or `allowTokenBurning()`.
   - `InvalidInput` if a selected input's `boxId` doesn't match its contents.
   - A `NonStandardizedMinting` error (not exported) if a token minted in this transaction appears in more than one output.
@@ -205,14 +207,16 @@ Settings returned by `TransactionBuilder#settings` and passed to `configure()`. 
 
 | Member | Default | Description |
 | --- | --- | --- |
-| `setMaxTokensPerChangeBox(max: number)` | `100` | Maximum distinct tokens per change box. Extra tokens go to additional change boxes. |
+| `setMaxTokensPerChangeBox(max: number)` | `100` | Maximum distinct tokens per change box. Extra tokens go to additional change boxes. Throws `RangeError` unless `max` is an integer from 1 to 100. |
 | `allowTokenBurning(allow = true)` | `false` | Allow any burn the transaction produces, including from plugins. |
 | `allowTokenBurningFromPlugins(allow = true)` | `false` | Allow plugins to call `burnTokens()`. |
 | `isolateErgOnChange(isolate = true)` | `false` | Put surplus ERG in its own change box instead of the first token change box. |
+| `setValuePerByte(valuePerByte: Amount \| number)` | `360n` | nanoERG per byte used for the minimum value of change boxes. |
 | `maxTokensPerChangeBox` | | Current value (getter). |
 | `canBurnTokens` | | Current value (getter). |
 | `canBurnTokensFromPlugins` | | `true` if either burning setting allows plugins (getter). |
 | `shouldIsolateErgOnChange` | | Current value (getter). |
+| `valuePerByte` | | Current value (getter). |
 
 ## Types
 

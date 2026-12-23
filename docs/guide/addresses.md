@@ -6,26 +6,23 @@ Users type and paste base58 addresses, but boxes store ErgoTrees and contracts s
 
 ## Checking an Address Before Using It
 
-A payment form should reject a mistyped address before anything is built. `validateAddress()` checks the base58 encoding and the checksum, and for P2PK addresses it also checks the public key:
+A payment form should reject a mistyped address before anything is built. `validateAddress()` checks the base58 encoding, the checksum, and the address type, and for P2PK addresses it also checks the public key:
 
 ```ts
 import { validateAddress } from "@fleet-sdk/core";
 
 validateAddress("9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783j"); // true
 validateAddress("9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783k"); // false, bad checksum
+validateAddress("not an address"); // false
 ```
 
-Two things it doesn't do. It throws, rather than returning `false`, when the text isn't base58 at all (an empty string, or a character such as `0` or `l`). And it doesn't check the network. A form handler that accepts only mainnet addresses covers both:
+It accepts addresses of both networks, so check the network too. A form handler that accepts only mainnet addresses:
 
 ```ts
 import { ErgoAddress, Network } from "@fleet-sdk/core";
 
 function isMainnetAddress(input: string): boolean {
-  try {
-    return validateAddress(input) && ErgoAddress.getNetworkType(input) === Network.Mainnet;
-  } catch {
-    return false; // not base58 at all
-  }
+  return validateAddress(input) && ErgoAddress.getNetworkType(input) === Network.Mainnet;
 }
 ```
 
