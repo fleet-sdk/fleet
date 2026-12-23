@@ -182,17 +182,6 @@ export function decode<D = unknown, T extends SType = SType>(
 }
 
 /**
- * Fails when more data is expected at the end of the input. The base reader returns zero
- * for a VLQ integer there, so a truncated constant could pass for a valid one.
- */
-class StrictSigmaByteReader extends SigmaByteReader {
-  override get isEmpty(): boolean {
-    if (super.isEmpty) throw new RangeError("Unexpected end of input.");
-    return false;
-  }
-}
-
-/**
  * Decodes a byte input into a Sigma constant, only if it is of the expected type.
  *
  * The whole type must match, including nested ones, and no conversion is made. Only the type
@@ -214,7 +203,7 @@ export function decodeAs<C extends SConstant>(
   if (value === undefined) return;
 
   try {
-    const constant = SConstant.from(new StrictSigmaByteReader(value));
+    const constant = SConstant.from(value);
     return isSameType(constant.type, type()) ? (constant as C) : undefined;
   } catch {
     return;

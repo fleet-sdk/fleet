@@ -584,10 +584,13 @@ describe("Typed decoding", () => {
     expect(decodeAs("deadbeef", SLong)).to.be.undefined;
   });
 
-  test.each(vectors)("Should return undefined for a truncated $name", ({ type, constant }) => {
+  test.each(vectors)("Should reject a truncated $name", ({ type, constant }) => {
     const bytes = constant.serialize();
     for (let length = 0; length < bytes.length; length++) {
-      expect(decodeAs(bytes.slice(0, length), type), `${length} bytes`).to.be.undefined;
+      const truncated = bytes.slice(0, length);
+      expect(decodeAs(truncated, type), `${length} bytes`).to.be.undefined;
+      expect(decode(truncated), `${length} bytes`).to.be.undefined;
+      expect(() => SConstant.from(truncated), `${length} bytes`).to.throw();
     }
   });
 
@@ -605,10 +608,6 @@ describe("Untyped decoding", () => {
   it("Should be safe to use as a callback", () => {
     const values = [SInt(1).toHex(), SLong(2n).toHex(), "deadbeef", SBool(true).toHex()];
     expect(values.map(decode).map((c) => c?.data)).to.be.deep.equal([1, 2n, undefined, true]);
-  });
-
-  it("Should read an integer missing from the end of the input as zero", () => {
-    expect(decode("05")?.data).to.be.equal(0n);
   });
 });
 

@@ -35,7 +35,7 @@ SInt(42).toHex(); // "0454"
 SInt(42).serialize(); // Uint8Array [4, 84]
 ```
 
-To read hex or bytes back, use `decode()`. It returns `undefined` instead of throwing if the input is missing or malformed, which suits data read from the blockchain:
+To read hex or bytes back, use `decode()`. It returns `undefined` instead of throwing if the input is missing, malformed, or truncated, which suits data read from the blockchain:
 
 ```ts
 import { decode } from "@fleet-sdk/serializer";

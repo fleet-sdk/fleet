@@ -29,12 +29,12 @@ class SConstant<D = unknown, T extends SType = SType> {
 }
 ```
 
-- `SConstant.from()` throws for empty or malformed input; use [`decode()`](#decode) when the input may be invalid.
+- `SConstant.from()` throws for empty, malformed, or truncated input; use [`decode()`](#decode) when the input may be invalid.
 - `bytes` returns cached bytes for constants read with `from()`, otherwise serializes.
 
 ### decode()
 
-Decodes a serialized constant, returning `undefined` for missing or malformed input.
+Decodes a serialized constant, returning `undefined` for missing, malformed, or truncated input.
 
 ```ts
 function decode<D = unknown, T extends SType = SType>(value?: ByteInput): SConstant<D, T> | undefined
