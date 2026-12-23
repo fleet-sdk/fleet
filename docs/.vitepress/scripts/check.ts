@@ -22,7 +22,7 @@ const DOCS = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const ROOT = join(DOCS, "..");
 const OUT = join(DOCS, ".vitepress/.examples");
 const SKIP_MARKER = "<!-- no-typecheck -->";
-const EXCLUDED = new Set(["OUTLINE.md", "MIGRATION_NOTICE.md", "DOCS_TODO.md"]);
+const EXCLUDED = new Set(["OUTLINE.md", "STYLE_GUIDE.md", "MIGRATION_NOTICE.md", "DOCS_TODO.md"]);
 
 type Page = { path: string; rel: string; lines: string[] };
 type Block = { start: number; skip: boolean; signature: boolean; code: string[] };

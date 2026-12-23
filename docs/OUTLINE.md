@@ -2,6 +2,7 @@
 
 This file is the source of truth for the site map. `docs/.vitepress/config.ts` mirrors it.
 It is excluded from the built site (`srcExclude`).
+Writing and formatting rules are in [`STYLE_GUIDE.md`](STYLE_GUIDE.md).
 
 Legend: `[kept]` marks slugs preserved from the previous site at `fleet-sdk.github.io/docs/`.
 
@@ -96,52 +97,3 @@ Legend: `[kept]` marks slugs preserved from the previous site at `fleet-sdk.gith
 - `/api/blockchain-providers` – `@fleet-sdk/blockchain-providers`
 - `/api/babel-fees-plugin` – `@fleet-sdk/babel-fees-plugin`
 - `/api/ageusd-plugin` – `@fleet-sdk/ageusd-plugin`
-
-## Conventions
-
-- Guide headings name the problem ("Sending ERG to Another Address"), in Title Case.
-- At most two callouts per page, never adjacent. Use a "Caveats" section instead.
-- Every guide and cookbook page ends with a "Next Steps" section.
-- API entries: heading per export, then signature, parameters, returns, throws, example, related.
-- Types are listed in tables whose first column is the type name in backticks.
-
-## Example and Check Conventions (`pnpm docs:check`)
-
-- Every ```` ```ts ```` block is type-checked against the SDK sources (`packages/*/src`).
-- Examples may use the globals declared in `docs/.vitepress/scripts/prelude.d.ts`
-  (`height`, `inputs`, `changeAddress`, the EIP-12 `ergo` / `ergoConnector` objects, `process.env`).
-- **Imports:** a name is imported the first time a block on the page uses it. Later blocks on
-  the same page may omit it; the checker re-adds imports seen earlier on the page and reports
-  any SDK name used before it was imported (`[imports]`).
-- **Independent blocks:** each block is checked as its own module by default. Pages whose
-  examples build on each other declare `typecheck: cumulative` in their frontmatter, and all
-  their blocks are checked together.
-- **Opting out:** a block preceded by `<!-- no-typecheck -->` is skipped. Use it only for
-  fragments that continue a previous block or illustrative diffs.
-- **API pages:** only blocks right after an `**Example**` label are type-checked. Other blocks
-  are signatures; every member name in them, and every `name(` in the first column of a
-  table, must exist in the SDK source (`[signatures]`).
-- **API coverage:** every public export needs a `##`–`####` heading or a table row starting
-  with its name in backticks on its package's API page (`[api]`).
-- **Callouts:** at most two per page, never adjacent (`[callouts]`).
-- **Reachability:** every page must be linked from the nav or sidebar in `config.ts` (`[orphan]`).
-- **Next Steps:** guide, Ergo Essentials, cookbook, and best-practices pages end with
-  `## Next Steps` (`[next-steps]`).
-
-## Markdown for AI Assistants
-
-`pnpm docs:build` also writes `llms.txt`, `llms-full.txt`, and a `.md` version of every page
-(`docs/.vitepress/scripts/llms.ts`). The build fails if a page can't be converted.
-
-- **Index:** follows the sidebar in `config.ts`. Every page needs a double-quoted `description` in
-  its frontmatter that says what the page is for; agents use it to choose which pages to read.
-- **Rules:** the rules at the top of `llms.txt` are the "Rules for Agents" section of
-  `/guide/ai-assistants`. Edit them there.
-- **Components:** a new diagram component needs a text version in `renderComponent()`.
-
-## Diagrams
-
-- Use the theme components in `docs/.vitepress/theme/components/` instead of ASCII art in ```` ```text ```` blocks:
-  `<TransactionFlow>` (inputs → transaction → outputs; boxes take `title`, `value`, optional `note` and
-  `tone: "brand" | "muted"`) and `<PackageLayers />` (the package dependency layers).
-- Style diagrams only with VitePress theme variables (`--vp-c-*`) so they follow light and dark mode.
