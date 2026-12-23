@@ -409,6 +409,62 @@ describe("Transaction signing", () => {
   });
 });
 
+describe("Individual input signing", () => {
+  const alice = ErgoHDKey.fromMnemonicSync(generateMnemonic());
+  const bob = ErgoHDKey.fromMnemonicSync(generateMnemonic());
+
+  const unsignedTx = new TransactionBuilder(height)
+    .from([
+      mockUTxO({ value: 1_000_000_000n, ergoTree: alice.address.ergoTree }),
+      mockUTxO({ value: 1_000_000_000n, ergoTree: bob.address.ergoTree })
+    ])
+    .to(new OutputBuilder(10_000_000n, externalAddress))
+    .configureSelector((selector) => selector.ensureInclusion("all"))
+    .sendChangeTo(alice.address)
+    .payMinFee()
+    .build();
+  unsignedTx.inputs[1].setContextExtension({ 0: "0402" });
+
+  it("Should sign each input separately", () => {
+    const prover = new Prover();
+    const txBytes = unsignedTx.toBytes();
+    const eip12Tx = unsignedTx.toEIP12Object();
+
+    for (const [index, key] of [alice, bob].entries()) {
+      for (const tx of [unsignedTx, eip12Tx]) {
+        const signed = prover.signInput(tx, index, key);
+        const proof = toBytes(signed.spendingProof?.proofBytes);
+
+        expect(signed.boxId).to.be.equal(eip12Tx.inputs[index].boxId);
+        expect(signed.spendingProof?.extension).to.be.deep.equal(eip12Tx.inputs[index].extension);
+        expect(prover.verify(unsignedTx, proof, key)).to.be.true;
+
+        // verify using sigma-rust for comparison
+        const addr = Address.from_public_key(key.publicKey);
+        expect(verify_signature(addr, txBytes, proof)).to.be.true;
+      }
+    }
+  });
+
+  it("Should throw if the input doesn't exist", () => {
+    const prover = new Prover();
+
+    for (const index of [-1, 2]) {
+      expect(() => prover.signInput(unsignedTx, index, alice)).to.throw(
+        `Input ${index} not found in the transaction`
+      );
+    }
+  });
+
+  it("Should throw when trying to sign without a secret key", () => {
+    const neuteredKey = ErgoHDKey.fromMnemonicSync(generateMnemonic()).wipePrivateData();
+
+    expect(() => new Prover().signInput(unsignedTx, 0, neuteredKey as ErgoHDKey)).to.throw(
+      "Private key is not present"
+    );
+  });
+});
+
 describe("Transaction proof verification", () => {
   // generate keys
   const rootKey = ErgoHDKey.fromMnemonicSync(generateMnemonic());

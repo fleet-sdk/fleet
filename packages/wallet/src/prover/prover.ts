@@ -4,6 +4,7 @@ import {
   type BoxCandidate,
   type EIP12UnsignedInput,
   type EIP12UnsignedTransaction,
+  type SignedInput,
   type SignedTransaction,
   isHex,
   some
@@ -28,6 +29,15 @@ export type Message =
 
 export interface ISigmaProver {
   signTransaction(unsignedTx: UnsignedTransaction, keys: ErgoHDKey[]): SignedTransaction;
+
+  /**
+   * Signs a single input of a transaction.
+   * @param unsignedTx - transaction containing the input to be signed
+   * @param inputIndex - zero-based index of the input in the transaction
+   * @param key - key used to sign the input, it is not checked against the input's script
+   * @throws if there is no input at `inputIndex` or if `key` has no private key
+   */
+  signInput(unsignedTx: UnsignedTransaction, inputIndex: number, key: ErgoHDKey): SignedInput;
   signMessage(message: ErgoMessage, key: ErgoHDKey): Uint8Array;
   verify(message: Message, proof: Uint8Array, publicKey: ErgoHDKey | Uint8Array): boolean;
 }
@@ -41,16 +51,20 @@ export class Prover implements ISigmaProver {
 
     return {
       id: txId,
-      inputs: txData.inputs.map((input, index) => ({
-        boxId: input.boxId,
-        spendingProof: {
-          extension: input.extension,
-          proofBytes: hex.encode(generateProof(txBytes, getKeyFor(input, index)))
-        }
-      })),
+      inputs: txData.inputs.map((input, index) =>
+        proveInput(input, txBytes, getKeyFor(input, index))
+      ),
       dataInputs: txData.dataInputs.map((x) => ({ boxId: x.boxId })),
       outputs: txData.outputs.map(mapOutput(txId))
     };
+  }
+
+  signInput(message: UnsignedTransaction, inputIndex: number, key: ErgoHDKey): SignedInput {
+    const txData = flattenTransactionObject(message);
+    const input = txData.inputs[inputIndex];
+    if (!input) throw new Error(`Input ${inputIndex} not found in the transaction`);
+
+    return proveInput(input, serializeTransaction(txData).toBytes(), key);
   }
 
   signMessage(message: ErgoMessage, key: ErgoHDKey): Uint8Array {
@@ -122,6 +136,16 @@ export function generateProof(message: Uint8Array, key: ErgoHDKey): Uint8Array {
   } finally {
     secret.fill(0);
   }
+}
+
+function proveInput(input: EIP12UnsignedInput, txBytes: Uint8Array, key: ErgoHDKey): SignedInput {
+  return {
+    boxId: input.boxId,
+    spendingProof: {
+      extension: input.extension,
+      proofBytes: hex.encode(generateProof(txBytes, key))
+    }
+  };
 }
 
 function mapOutput(txId: string) {
