@@ -1,6 +1,6 @@
 export type ErrorMessage = string | Error | (() => string);
 
-// biome-ignore lint/complexity/noBannedTypes: <explanation>
+// oxlint-disable-next-line typescript/no-unsafe-function-type
 type Constructable = Function;
 
 type JSPrimitive =

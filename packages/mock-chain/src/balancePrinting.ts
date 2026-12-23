@@ -81,7 +81,7 @@ function log<T>(value: string, part: ArrayChange<T>) {
       ? pc.red(`- ${value}`)
       : pc.gray(`  ${value}`);
 
-  // biome-ignore lint/suspicious/noConsoleLog: <explanation>
+  // oxlint-disable-next-line no-console
   console.log(colored);
 }
 

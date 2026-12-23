@@ -1,12 +1,26 @@
 import { assert, first, last } from "@fleet-sdk/common";
 import type { SigmaByteReader, SigmaByteWriter } from "../coders";
-import { SCollType, STupleType, type SType, isColl, isTuple } from "../types";
+import {
+  SCollType,
+  SFuncType,
+  SOptionType,
+  STupleType,
+  type SType,
+  STypeVarType,
+  isColl,
+  isTuple
+} from "../types";
 import {
   PRIMITIVE_TYPE_RANGE,
   constructorCode,
   descriptors,
   getPrimitiveType
 } from "../types/descriptors";
+
+function readTypeVar(r: SigmaByteReader): STypeVarType {
+  const len = r.readByte();
+  return new STypeVarType(new TextDecoder().decode(r.readBytes(len)));
+}
 
 export const typeSerializer = {
   serialize(type: SType, writer: SigmaByteWriter) {
@@ -71,9 +85,9 @@ export const typeSerializer = {
           const len = type.elementsType.length;
           assert(len >= 2 && len <= 255, "Invalid type: tuples must have between 2 and 255 items.");
 
-          // Generic tuple
+          // Generic tuple (length is UByte per TypeSerializer.scala)
           writer.write(descriptors.tuple.genericTupleTypeCode);
-          writer.writeUInt(len);
+          writer.write(len);
         }
       }
 
@@ -85,8 +99,8 @@ export const typeSerializer = {
     }
   },
 
-  deserialize(r: SigmaByteReader): SType {
-    const byte = r.readByte();
+  deserialize(r: SigmaByteReader, firstByte?: number): SType {
+    const byte = firstByte ?? r.readByte();
     assert(byte > 0, `Parsing Error: Unexpected type code '0x${byte.toString(16)}'`);
 
     if (byte < descriptors.tuple.genericTupleTypeCode) {
@@ -103,7 +117,19 @@ export const typeSerializer = {
           return new SCollType(internal);
         }
         case constructorCode.nestedColl: {
-          return new SCollType(new SCollType(getPrimitiveType(embdCode)));
+          const internal = embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode);
+
+          return new SCollType(new SCollType(internal));
+        }
+        case constructorCode.option: {
+          const internal = embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode);
+
+          return new SOptionType(internal);
+        }
+        case constructorCode.optionCollection: {
+          const internal = embdCode === 0 ? this.deserialize(r) : getPrimitiveType(embdCode);
+
+          return new SOptionType(new SCollType(internal));
         }
         case constructorCode.pairOne: {
           const internal =
@@ -134,7 +160,8 @@ export const typeSerializer = {
 
     switch (byte) {
       case descriptors.tuple.genericTupleTypeCode: {
-        const len = r.readUInt();
+        // SigmaState only enforces the minimum of 2 items when writing
+        const len = r.readByte();
         const wrapped = new Array<SType>(len);
         for (let i = 0; i < len; i++) {
           wrapped[i] = this.deserialize(r);
@@ -148,8 +175,43 @@ export const typeSerializer = {
         return descriptors.box;
       case descriptors.avlTree.code:
         return descriptors.avlTree;
+      case descriptors.any.code:
+        return descriptors.any;
+      case descriptors.context.code:
+        return descriptors.context;
+      case descriptors.string.code:
+        return descriptors.string;
+      case descriptors.typeVar.code:
+        return readTypeVar(r);
+      case descriptors.header.code:
+        return descriptors.header;
+      case descriptors.preHeader.code:
+        return descriptors.preHeader;
+      case descriptors.global.code:
+        return descriptors.global;
+      case descriptors.func.code: {
+        // domain count (u8), domain types, range type, type params count (u8),
+        // type params (each one a full STypeVar, including its type code)
+        const domain = new Array<SType>(r.readByte());
+        for (let i = 0; i < domain.length; i++) {
+          domain[i] = this.deserialize(r);
+        }
+
+        const range = this.deserialize(r);
+        const tpeParams = new Array<STypeVarType>(r.readByte());
+        for (let i = 0; i < tpeParams.length; i++) {
+          const param = this.deserialize(r);
+          assert(
+            param instanceof STypeVarType,
+            "Parsing Error: SFunc type params must be STypeVar"
+          );
+          tpeParams[i] = param;
+        }
+
+        return new SFuncType(domain, range, tpeParams);
+      }
     }
 
-    throw new Error("Not implemented.");
+    throw new Error(`Parsing Error: Unexpected type code '0x${byte.toString(16)}'`);
   }
 };

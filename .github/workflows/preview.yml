@@ -1,0 +1,44 @@
+name: Preview
+
+on:
+  pull_request:
+    # `labeled` publishes as soon as the label is added, without needing a new push
+    types: [opened, synchronize, reopened, labeled]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  publish-preview:
+    name: "Publish preview"
+    if: contains(github.event.pull_request.labels.*.name, 'ci/snapshot')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # to be able to comment on the pull requests
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm -r build
+
+      - name: Test
+        run: pnpm run test:unit
+
+      - name: Publish
+        run: pnpx pkg-pr-new publish './packages/*' './plugins/*' --no-template --pnpm --compact

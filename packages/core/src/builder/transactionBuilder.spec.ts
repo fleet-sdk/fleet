@@ -6,7 +6,7 @@ import { SByte, SColl, estimateBoxSize } from "@fleet-sdk/serializer";
 import { invalidBoxes, manyTokensBoxes, regularBoxes } from "_test-vectors";
 import { mockUTxO } from "packages/mock-chain/src";
 import { describe, expect, it, vi } from "vitest";
-import { InvalidInput } from "../errors";
+import { InsufficientInputs, InvalidInput } from "../errors";
 import { MalformedTransaction } from "../errors/malformedTransaction";
 import { NonStandardizedMinting } from "../errors/nonStandardizedMinting";
 import { NotAllowedTokenBurning } from "../errors/notAllowedTokenBurning";
@@ -17,6 +17,7 @@ import {
   SAFE_MIN_BOX_VALUE,
   estimateMinBoxValue
 } from "./outputBuilder";
+import { CherryPickSelectionStrategy } from "./selector";
 import { TransactionBuilder } from "./transactionBuilder";
 
 const height = 844540;
@@ -186,13 +187,15 @@ describe("basic construction", () => {
     const builder = new TransactionBuilder(height).from(regularBoxes);
     expect(builder.settings.canBurnTokens).toBeFalsy();
     expect(builder.settings.maxTokensPerChangeBox).toBe(MAX_TOKENS_PER_BOX);
+    expect(builder.settings.valuePerByte).toBe(BOX_VALUE_PER_BYTE);
 
     builder.configure((settings) => {
-      settings.allowTokenBurning(true).setMaxTokensPerChangeBox(10);
+      settings.allowTokenBurning(true).setMaxTokensPerChangeBox(10).setValuePerByte(500n);
     });
 
     expect(builder.settings.canBurnTokens).toBeTruthy();
     expect(builder.settings.maxTokensPerChangeBox).toBe(10);
+    expect(builder.settings.valuePerByte).toBe(500n);
   });
 
   it("Should eject context", () => {
@@ -745,8 +748,8 @@ describe("Building", () => {
     expect(change3.additionalRegisters).toEqual({});
   });
 
-  function _estimateBoxValue(box: BoxCandidate<Amount>) {
-    return BigInt(estimateBoxSize(box)) * BOX_VALUE_PER_BYTE;
+  function _estimateBoxValue(box: BoxCandidate<Amount>, valuePerByte = BOX_VALUE_PER_BYTE) {
+    return BigInt(estimateBoxSize(box)) * valuePerByte;
   }
 
   it("Should produce multiple change boxes based on maxTokensPerChangeBox param", () => {
@@ -844,6 +847,66 @@ describe("Building", () => {
       );
     }
   });
+  it("Should produce token change boxes using custom valuePerByte", () => {
+    const tokensPerBox = 3;
+    const transaction = new TransactionBuilder(height)
+      .from(regularBoxes)
+      .sendChangeTo(a1.address)
+      .configureSelector((selector) => selector.ensureInclusion((i) => some(i.assets)))
+      .configure((settings) => {
+        settings.setMaxTokensPerChangeBox(tokensPerBox).isolateErgOnChange().setValuePerByte(500n);
+      })
+      .build();
+
+    expect(transaction.inputs).toHaveLength(4);
+    expect(transaction.dataInputs).toHaveLength(0);
+    expect(transaction.outputs).toHaveLength(8);
+
+    const [firstChange] = transaction.outputs;
+    expect(firstChange.assets).toHaveLength(0);
+
+    for (let i = 1; i < transaction.outputs.length; i++) {
+      expect(transaction.outputs[i].assets).toHaveLength(tokensPerBox);
+      expect(transaction.outputs[i].value).toBe(
+        _estimateBoxValue(transaction.outputs[i].toCandidate(), 500n)
+      );
+    }
+  });
+  it("Should select more inputs when custom valuePerByte requires higher change value", () => {
+    const targetBoxId = "2555e34138d276905fe0bc19240bbeca10f388a71f7b4d2f65a7d0bfd23c846d";
+    const inputs = regularBoxes.filter((box) =>
+      [
+        "3e67b4be7012956aa369538b46d751a4ad0136138760553d5400a10153046e52",
+        "e56847ed19b3dc6b72828fcfb992fdf7310828cf291221269b7ffc72fd66706e",
+        targetBoxId
+      ].includes(box.boxId)
+    );
+    const output = new OutputBuilder(999840000n, a2.address).addTokens({
+      tokenId: "007fd64d1ee54d78dd269c8930a38286caa28d3f29d27cadcb796418ab15c283",
+      amount: 180n
+    });
+
+    const defaultTx = new TransactionBuilder(height)
+      .from(inputs)
+      .to(output)
+      .payFee(RECOMMENDED_MIN_FEE_VALUE)
+      .sendChangeTo(a1.address)
+      .configureSelector((selector) => selector.ensureInclusion((box) => box.boxId === targetBoxId))
+      .build();
+
+    expect(defaultTx.inputs).toHaveLength(2);
+
+    const customTx = new TransactionBuilder(height)
+      .from(inputs)
+      .to(output)
+      .payFee(RECOMMENDED_MIN_FEE_VALUE)
+      .sendChangeTo(a1.address)
+      .configureSelector((selector) => selector.ensureInclusion((box) => box.boxId === targetBoxId))
+      .configure((s) => s.setValuePerByte(1000n))
+      .build();
+
+    expect(customTx.inputs).toHaveLength(3);
+  });
 
   it("Should build in EIP-12 format", () => {
     const transaction = new TransactionBuilder(height)
@@ -921,6 +984,254 @@ describe("Building", () => {
     expect(unsignedTransaction.inputs.toArray()[1].extension).toEqual({
       0: "0580c0fc82aa02"
     });
+  });
+
+  it("Should account for exact token change box size during input selection", () => {
+    const tokenId = "1fd6e032e8476c4aa54c18c1a308dce83940e8f4a28f576440513ed7326ad489";
+    const exactMinTokenChange = 40320n;
+    const shortInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE + exactMinTokenChange - 720n,
+      ergoTree: a1.ergoTree,
+      assets: [{ tokenId, amount: 100n }]
+    });
+    const extraInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE,
+      ergoTree: a1.ergoTree
+    });
+
+    expect(() =>
+      new TransactionBuilder(height)
+        .from(shortInput)
+        .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+        .sendChangeTo(a1.address)
+        .build()
+    ).toThrow(InsufficientInputs);
+
+    const txWithExtra = new TransactionBuilder(height)
+      .from([shortInput, extraInput])
+      .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+      .sendChangeTo(a1.address)
+      .build();
+
+    expect(txWithExtra.inputs).toHaveLength(2);
+    expect(txWithExtra.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+    expect(sumBy(txWithExtra.outputs, (x) => x.value)).toBe(shortInput.value + extraInput.value);
+
+    const exactInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE + exactMinTokenChange,
+      ergoTree: a1.ergoTree,
+      assets: [{ tokenId, amount: 100n }]
+    });
+
+    const txExact = new TransactionBuilder(height)
+      .from(exactInput)
+      .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+      .sendChangeTo(a1.address)
+      .build();
+
+    expect(txExact.inputs).toHaveLength(1);
+    expect(txExact.change).toHaveLength(1);
+    expect(txExact.change[0].value).toBe(exactMinTokenChange);
+    expect(txExact.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+  });
+
+  it("Should enforce minimum box value for ERG-only change boxes", () => {
+    const minErgChange = 28440n;
+    const dustInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE + 10000n,
+      ergoTree: a1.ergoTree
+    });
+    const extraInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE,
+      ergoTree: a1.ergoTree
+    });
+
+    expect(() =>
+      new TransactionBuilder(height)
+        .from(dustInput)
+        .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+        .sendChangeTo(a1.address)
+        .build()
+    ).toThrow(InsufficientInputs);
+
+    const txWithExtra = new TransactionBuilder(height)
+      .from([dustInput, extraInput])
+      .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+      .sendChangeTo(a1.address)
+      .build();
+
+    expect(txWithExtra.inputs).toHaveLength(2);
+    expect(txWithExtra.change).toHaveLength(1);
+    expect(txWithExtra.change[0].value).toBe(1010000n);
+    expect(txWithExtra.change[0].value).toBeGreaterThanOrEqual(minErgChange);
+    expect(txWithExtra.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+
+    const exactInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE,
+      ergoTree: a1.ergoTree
+    });
+
+    const txExactZeroChange = new TransactionBuilder(height)
+      .from([exactInput, extraInput])
+      .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+      .sendChangeTo(a1.address)
+      .build();
+
+    expect(txExactZeroChange.inputs).toHaveLength(1);
+    expect(txExactZeroChange.outputs).toHaveLength(1);
+    expect(txExactZeroChange.change).toHaveLength(0);
+  });
+
+  it("Should enforce minimum box value for ERG-only change boxes using custom valuePerByte", () => {
+    const valuePerByte = 1000n;
+    const changeValue = 50000n; // enough for the default value per byte, but not for the custom one
+    const input = mockUTxO({ value: SAFE_MIN_BOX_VALUE + changeValue, ergoTree: a1.ergoTree });
+    const extraInput = mockUTxO({ value: SAFE_MIN_BOX_VALUE, ergoTree: a1.ergoTree });
+
+    const build = (inputs: (typeof input)[], customValuePerByte?: bigint) =>
+      new TransactionBuilder(height)
+        .from(inputs)
+        .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+        .sendChangeTo(a1.address)
+        .configure((settings) => {
+          if (customValuePerByte) settings.setValuePerByte(customValuePerByte);
+        })
+        .build();
+
+    const defaultTx = build([input, extraInput]);
+    expect(defaultTx.inputs).toHaveLength(1);
+    expect(defaultTx.change).toHaveLength(1);
+    expect(defaultTx.change[0].value).toBe(changeValue);
+
+    expect(() => build([input], valuePerByte)).toThrow(InsufficientInputs);
+
+    const customTx = build([input, extraInput], valuePerByte);
+    expect(customTx.inputs).toHaveLength(2);
+    expect(customTx.change).toHaveLength(1);
+    expect(customTx.change[0].assets).toHaveLength(0);
+    expect(customTx.change[0].value).toBe(SAFE_MIN_BOX_VALUE + changeValue);
+    expect(customTx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+  });
+
+  it("Should enforce minimum box value for isolated ERG change boxes", () => {
+    const tokenId = "1fd6e032e8476c4aa54c18c1a308dce83940e8f4a28f576440513ed7326ad489";
+    const exactMinTokenChange = 40320n;
+    const minErgChange = 28440n;
+
+    const dustIsolatedInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE + exactMinTokenChange + 1000n,
+      ergoTree: a1.ergoTree,
+      assets: [{ tokenId, amount: 100n }]
+    });
+    const extraInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE,
+      ergoTree: a1.ergoTree
+    });
+
+    expect(() =>
+      new TransactionBuilder(height)
+        .from(dustIsolatedInput)
+        .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+        .sendChangeTo(a1.address)
+        .configure((settings) => settings.isolateErgOnChange())
+        .build()
+    ).toThrow(InsufficientInputs);
+
+    const txWithExtra = new TransactionBuilder(height)
+      .from([dustIsolatedInput, extraInput])
+      .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+      .sendChangeTo(a1.address)
+      .configure((settings) => settings.isolateErgOnChange())
+      .build();
+
+    expect(txWithExtra.inputs).toHaveLength(2);
+    expect(txWithExtra.change).toHaveLength(2);
+    expect(txWithExtra.change[0].assets).toHaveLength(0);
+    expect(txWithExtra.change[0].value).toBe(1001000n);
+    expect(txWithExtra.change[0].value).toBeGreaterThanOrEqual(minErgChange);
+    expect(txWithExtra.change[1].value).toBe(exactMinTokenChange);
+    expect(txWithExtra.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+
+    const exactTokenInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE + exactMinTokenChange,
+      ergoTree: a1.ergoTree,
+      assets: [{ tokenId, amount: 100n }]
+    });
+
+    const txExactTokens = new TransactionBuilder(height)
+      .from(exactTokenInput)
+      .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+      .sendChangeTo(a1.address)
+      .configure((settings) => settings.isolateErgOnChange())
+      .build();
+
+    expect(txExactTokens.inputs).toHaveLength(1);
+    expect(txExactTokens.change).toHaveLength(1);
+    expect(txExactTokens.change[0].value).toBe(exactMinTokenChange);
+    expect(txExactTokens.change[0].assets).toEqual([{ tokenId, amount: 100n }]);
+  });
+
+  it("Should fail when building without outputs or selected inputs", () => {
+    expect(() => new TransactionBuilder(height).build()).toThrow(
+      new MalformedTransaction("at least one input is required.")
+    );
+
+    expect(() => new TransactionBuilder(height).from(regularBoxes).build()).toThrow(
+      MalformedTransaction
+    );
+
+    expect(() =>
+      new TransactionBuilder(height).from(regularBoxes).sendChangeTo(a1.address).build()
+    ).toThrow(MalformedTransaction);
+
+    expect(() =>
+      new TransactionBuilder(height).from(first(regularBoxes), { ensureInclusion: true }).build()
+    ).toThrow(new MalformedTransaction("at least one output is required."));
+  });
+
+  it("Should build with creation height zero and estimate min box value", () => {
+    const tx = new TransactionBuilder(0)
+      .from(first(regularBoxes))
+      .to(new OutputBuilder(estimateMinBoxValue(), a2.address))
+      .sendChangeTo(a1.address)
+      .build();
+
+    expect(tx.outputs[0].creationHeight).toBe(0);
+    expect(tx.outputs[0].value).toBe(27720n);
+    expect(tx.outputs[1].creationHeight).toBe(0);
+    expect(tx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+  });
+
+  it("Should not mutate output creation height across repeated builds", () => {
+    const output = new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address);
+    const builder = new TransactionBuilder(height)
+      .from(first(regularBoxes))
+      .to(output)
+      .payMinFee()
+      .sendChangeTo(a1.address);
+
+    const tx1 = builder.build();
+    expect(tx1.outputs[0].creationHeight).toBe(height);
+    expect(output.creationHeight).toBeUndefined();
+
+    const tx2 = builder.atHeight(height + 10).build();
+    expect(tx2.outputs[0].creationHeight).toBe(height + 10);
+    expect(output.creationHeight).toBeUndefined();
+  });
+
+  it("Should fail with InsufficientInputs if output value increases after selection", () => {
+    let calls = 0;
+    const estimator = () => {
+      calls++;
+      return calls === 1 ? SAFE_MIN_BOX_VALUE : SAFE_MIN_BOX_VALUE + 1000n;
+    };
+
+    const input = mockUTxO({ value: SAFE_MIN_BOX_VALUE, ergoTree: a1.ergoTree });
+    const builder = new TransactionBuilder(height)
+      .from(input)
+      .to(new OutputBuilder(estimator, a1.address));
+
+    expect(() => builder.build()).toThrow(InsufficientInputs);
   });
 });
 
@@ -1018,6 +1329,113 @@ describe("Token minting", () => {
       "Malformed transaction: only one token can be minted per transaction."
     );
   });
+
+  it("Should account for EIP-4 registers when estimating min box value for minting", () => {
+    const input = mockUTxO({ value: 5000000n, ergoTree: a1.ergoTree });
+    const mintOutput = new OutputBuilder(estimateMinBoxValue(), a1.address).mintToken({
+      amount: 100n,
+      name: "TestToken",
+      decimals: 4,
+      description: "Description test"
+    });
+
+    const tx = new TransactionBuilder(height)
+      .from(input)
+      .to(mintOutput)
+      .sendChangeTo(a1.address)
+      .payMinFee()
+      .build();
+
+    expect(tx.outputs[0].value).toBe(51840n);
+    expect(tx.outputs[2].value).toBe(input.value - 51840n - RECOMMENDED_MIN_FEE_VALUE);
+    expect(sumBy(tx.outputs, (x) => x.value)).toBe(input.value);
+    expect(tx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+    expect(mintOutput.additionalRegisters).toEqual({});
+    expect(mintOutput.creationHeight).toBeUndefined();
+
+    const defaultMetaTx = new TransactionBuilder(height)
+      .from(input)
+      .to(new OutputBuilder(estimateMinBoxValue(), a1.address).mintToken({ amount: 100n }))
+      .sendChangeTo(a1.address)
+      .payMinFee()
+      .build();
+
+    expect(defaultMetaTx.outputs[0].value).toBe(42840n);
+    expect(defaultMetaTx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+
+    const customRegTx = new TransactionBuilder(height)
+      .from(input)
+      .to(
+        new OutputBuilder(estimateMinBoxValue(), a1.address)
+          .mintToken({ amount: 100n, name: "TestToken" })
+          .setAdditionalRegisters({ R4: "0e00" })
+      )
+      .sendChangeTo(a1.address)
+      .payMinFee()
+      .build();
+
+    expect(customRegTx.outputs[0].value).toBe(41040n);
+    expect(customRegTx.outputs[0].additionalRegisters).toEqual({ R4: "0e00" });
+    expect(customRegTx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+
+    const underfundedInput = mockUTxO({
+      value: 40320n + RECOMMENDED_MIN_FEE_VALUE,
+      ergoTree: a1.ergoTree
+    });
+
+    expect(() =>
+      new TransactionBuilder(height).from(underfundedInput).to(mintOutput).payMinFee().build()
+    ).toThrow(InsufficientInputs);
+  });
+
+  it("Should preserve minting input during change re-selection with CherryPick and orderBy", () => {
+    const tokenId = "1fd6e032e8476c4aa54c18c1a308dce83940e8f4a28f576440513ed7326ad489";
+    const mintInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE,
+      ergoTree: a1.ergoTree,
+      assets: [{ tokenId, amount: 10n }]
+    });
+    const ergInput = mockUTxO({
+      value: SAFE_MIN_BOX_VALUE * 2n,
+      ergoTree: a1.ergoTree
+    });
+
+    const cherryPickTx = new TransactionBuilder(height)
+      .from([mintInput, ergInput])
+      .to(
+        new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address).mintToken({
+          tokenId: mintInput.boxId,
+          amount: 100n,
+          name: "TestToken"
+        })
+      )
+      .configureSelector((selector) => selector.defineStrategy(new CherryPickSelectionStrategy()))
+      .sendChangeTo(a1.address)
+      .build();
+
+    expect(cherryPickTx.inputs).toHaveLength(2);
+    expect(cherryPickTx.inputs[0].boxId).toBe(mintInput.boxId);
+    expect(cherryPickTx.outputs[0].assets).toEqual([{ tokenId: mintInput.boxId, amount: 100n }]);
+    expect(cherryPickTx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+
+    const orderedTx = new TransactionBuilder(height)
+      .from([mintInput, ergInput])
+      .to(
+        new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address).mintToken({
+          tokenId: mintInput.boxId,
+          amount: 100n,
+          name: "TestToken"
+        })
+      )
+      .configureSelector((selector) => selector.orderBy((box) => box.value, "desc"))
+      .sendChangeTo(a1.address)
+      .build();
+
+    expect(orderedTx.inputs).toHaveLength(2);
+    expect(orderedTx.inputs[0].boxId).toBe(mintInput.boxId);
+    expect(orderedTx.outputs[0].assets).toEqual([{ tokenId: mintInput.boxId, amount: 100n }]);
+    expect(orderedTx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+  });
 });
 
 /**
@@ -1105,6 +1523,51 @@ describe("Non-standardized token minting", () => {
         .payMinFee()
         .build();
     }).toThrow(NonStandardizedMinting);
+  });
+
+  it("Should fail if trying to mint in a non-standardized way when tokenId is omitted", () => {
+    expect(() => {
+      new TransactionBuilder(height)
+        .from(input)
+        .to(
+          new OutputBuilder(SAFE_MIN_BOX_VALUE, a1.address).mintToken({
+            amount: 1n,
+            name: "TestToken",
+            decimals: 4,
+            description: "Description test"
+          })
+        )
+        .and.to(
+          new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address).addTokens({
+            tokenId: mintingTokenId,
+            amount: 1n
+          })
+        )
+        .sendChangeTo(a1.address)
+        .payMinFee()
+        .build();
+    }).toThrow(NonStandardizedMinting);
+  });
+
+  it("Should allow minting alongside unrelated outputs", () => {
+    const transaction = new TransactionBuilder(height)
+      .from(input)
+      .to(
+        new OutputBuilder(SAFE_MIN_BOX_VALUE, a1.address).mintToken({
+          amount: 1n,
+          name: "TestToken",
+          decimals: 4,
+          description: "Description test"
+        })
+      )
+      .and.to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+      .sendChangeTo(a1.address)
+      .payMinFee()
+      .build();
+
+    expect(transaction.outputs).toHaveLength(4);
+    expect(transaction.outputs[0].assets).toEqual([{ tokenId: mintingTokenId, amount: 1n }]);
+    expect(transaction.outputs[1].assets).toEqual([]);
   });
 });
 
@@ -1203,6 +1666,36 @@ describe("Token burning", () => {
     expect(() => {
       builder.build();
     }).toThrow(MalformedTransaction);
+  });
+
+  it("Should reject zero or negative token burning amounts", () => {
+    const tokenIdA = "bf2afb01fde7e373e22f24032434a7b883913bd87a23b62ee8b43eba53c9f6c2";
+    const tokenIdB = "007fd64d1ee54d78dd269c8930a38286caa28d3f29d27cadcb796418ab15c283";
+
+    const builder = new TransactionBuilder(height).from(regularBoxes);
+
+    expect(() => {
+      builder.burnTokens({ tokenId: tokenIdA, amount: 0n });
+    }).toThrow(RangeError);
+
+    expect(() => {
+      builder.burnTokens({ tokenId: tokenIdA, amount: -10n });
+    }).toThrow(RangeError);
+
+    expect(() => {
+      builder.burnTokens([
+        { tokenId: tokenIdA, amount: 1n },
+        { tokenId: tokenIdB, amount: "-5" }
+      ]);
+    }).toThrow(RangeError);
+
+    expect(builder.burning).toBeUndefined();
+
+    builder
+      .burnTokens({ tokenId: tokenIdA, amount: 1n })
+      .burnTokens({ tokenId: tokenIdB, amount: 10n });
+
+    expect(builder.burning).toHaveLength(2);
   });
 });
 
