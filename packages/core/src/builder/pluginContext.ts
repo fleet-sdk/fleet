@@ -1,5 +1,6 @@
 import type { Amount, Box, CollectionAddOptions, OneOrMore, TokenAmount } from "@fleet-sdk/common";
-import { NotAllowedTokenBurning, type OutputBuilder, type TransactionBuilder } from "..";
+import type { OutputBuilder, TransactionBuilder } from "..";
+import { NotAllowedTokenBurning } from "../errors";
 
 export type FleetPluginContext = {
   /**
