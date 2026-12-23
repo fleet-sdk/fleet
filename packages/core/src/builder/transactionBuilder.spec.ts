@@ -1082,6 +1082,37 @@ describe("Building", () => {
     expect(txExactZeroChange.change).toHaveLength(0);
   });
 
+  it("Should enforce minimum box value for ERG-only change boxes using custom valuePerByte", () => {
+    const valuePerByte = 1000n;
+    const changeValue = 50000n; // enough for the default value per byte, but not for the custom one
+    const input = mockUTxO({ value: SAFE_MIN_BOX_VALUE + changeValue, ergoTree: a1.ergoTree });
+    const extraInput = mockUTxO({ value: SAFE_MIN_BOX_VALUE, ergoTree: a1.ergoTree });
+
+    const build = (inputs: (typeof input)[], customValuePerByte?: bigint) =>
+      new TransactionBuilder(height)
+        .from(inputs)
+        .to(new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address))
+        .sendChangeTo(a1.address)
+        .configure((settings) => {
+          if (customValuePerByte) settings.setValuePerByte(customValuePerByte);
+        })
+        .build();
+
+    const defaultTx = build([input, extraInput]);
+    expect(defaultTx.inputs).toHaveLength(1);
+    expect(defaultTx.change).toHaveLength(1);
+    expect(defaultTx.change[0].value).toBe(changeValue);
+
+    expect(() => build([input], valuePerByte)).toThrow(InsufficientInputs);
+
+    const customTx = build([input, extraInput], valuePerByte);
+    expect(customTx.inputs).toHaveLength(2);
+    expect(customTx.change).toHaveLength(1);
+    expect(customTx.change[0].assets).toHaveLength(0);
+    expect(customTx.change[0].value).toBe(SAFE_MIN_BOX_VALUE + changeValue);
+    expect(customTx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+  });
+
   it("Should enforce minimum box value for isolated ERG change boxes", () => {
     const tokenId = "1fd6e032e8476c4aa54c18c1a308dce83940e8f4a28f576440513ed7326ad489";
     const exactMinTokenChange = 40320n;
