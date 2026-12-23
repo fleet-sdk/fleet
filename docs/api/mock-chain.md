@@ -82,7 +82,9 @@ execute(
 - **options.log**: print balance changes, or the failure reason.
 - **baseCost**: initial cost added to script evaluation.
 - **Returns** `true` on success.
-- **Throws** the interpreter's error on failure, unless `throw: false`.
+- **Throws** `InsufficientBoxValue` if an output holds less than the minimum value for its size, or the interpreter's error on failure, unless `throw: false`.
+
+The minimum is calculated from the chain's `minValuePerByte` parameter. Create the chain with `parameters: { minValuePerByte: 0 }` to disable the check.
 
 New boxes get their final `transactionId`, `index`, and `boxId`. Outputs whose ErgoTree matches no party are not tracked. The transaction object you pass isn't modified.
 

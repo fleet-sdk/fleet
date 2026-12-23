@@ -80,6 +80,15 @@ describe("Transaction builder settings", () => {
     expect(settings.canBurnTokensFromPlugins).toBe(true);
   });
 
+  it("Should allow dust outputs only when configured", () => {
+    const settings = new TransactionBuilderSettings();
+    expect(settings.canCreateDustOutputs).toBe(false);
+
+    expect(settings.allowDustOutputs()).toBe(settings);
+    expect(settings.canCreateDustOutputs).toBe(true);
+    expect(settings.allowDustOutputs(false).canCreateDustOutputs).toBe(false);
+  });
+
   it("Should set valuePerByte with bigint, number, or string", () => {
     const settings = new TransactionBuilderSettings();
     expect(settings.valuePerByte).toBe(BOX_VALUE_PER_BYTE);

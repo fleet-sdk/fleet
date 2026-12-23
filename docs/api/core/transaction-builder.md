@@ -203,6 +203,7 @@ build(): ErgoUnsignedTransaction
   - `InvalidInput` if a selected input's `boxId` doesn't match its contents.
   - `NonStandardizedMinting` if a token minted in this transaction appears in more than one output.
   - `InvalidRegistersPacking`, `UndefinedCreationHeight`, or `InsufficientTokenAmount` from an output.
+  - `InsufficientBoxValue` if an output, including the fee, holds less than the minimum value for its size.
   - `DuplicateInputSelectionError` if a custom strategy selects a box twice.
 
 ### TransactionBuilderSettings
@@ -215,11 +216,13 @@ Settings returned by `TransactionBuilder#settings` and passed to `configure()`. 
 | `allowTokenBurning(allow = true)` | `false` | Allow any burn the transaction produces, including from plugins. |
 | `allowTokenBurningFromPlugins(allow = true)` | `false` | Allow plugins to call `burnTokens()`. |
 | `isolateErgOnChange(isolate = true)` | `false` | Put surplus ERG in its own change box instead of the first token change box. |
-| `setValuePerByte(valuePerByte: Amount \| number)` | `360n` | nanoERG per byte used for the minimum value of change boxes. |
+| `setValuePerByte(valuePerByte: Amount \| number)` | `360n` | nanoERG per byte used for the minimum value of every output, including change and fee. |
+| `allowDustOutputs(allow = true)` | `false` | Allow outputs below the minimum box value. Nodes reject these transactions. |
 | `maxTokensPerChangeBox` | | Current value (getter). |
 | `canBurnTokens` | | Current value (getter). |
 | `canBurnTokensFromPlugins` | | `true` if either burning setting allows plugins (getter). |
 | `shouldIsolateErgOnChange` | | Current value (getter). |
+| `canCreateDustOutputs` | | Current value (getter). |
 | `valuePerByte` | | Current value (getter). |
 
 ## Types

@@ -2,11 +2,16 @@ import { type Amount, type BoxCandidate, Network } from "@fleet-sdk/common";
 import { ensureBigInt, first, some, sumBy, utxoSum } from "@fleet-sdk/common";
 import { FEE_CONTRACT, RECOMMENDED_MIN_FEE_VALUE } from "@fleet-sdk/common";
 import { utf8 } from "@fleet-sdk/crypto";
-import { SByte, SColl, estimateBoxSize } from "@fleet-sdk/serializer";
+import { SByte, SColl, estimateBoxSize, serializeBox } from "@fleet-sdk/serializer";
 import { invalidBoxes, manyTokensBoxes, regularBoxes } from "_test-vectors";
 import { mockUTxO } from "packages/mock-chain/src";
 import { describe, expect, it, vi } from "vitest";
-import { InsufficientInputs, InsufficientTokenAmount, InvalidInput } from "../errors";
+import {
+  InsufficientBoxValue,
+  InsufficientInputs,
+  InsufficientTokenAmount,
+  InvalidInput
+} from "../errors";
 import { MalformedTransaction } from "../errors/malformedTransaction";
 import { NonStandardizedMinting } from "../errors/nonStandardizedMinting";
 import { NotAllowedTokenBurning } from "../errors/notAllowedTokenBurning";
@@ -18,7 +23,7 @@ import {
   estimateMinBoxValue
 } from "./outputBuilder";
 import { CherryPickSelectionStrategy } from "./selector";
-import { TransactionBuilder } from "./transactionBuilder";
+import { type ConfigureCallback, TransactionBuilder } from "./transactionBuilder";
 
 const height = 844540;
 const a1 = {
@@ -1111,6 +1116,81 @@ describe("Building", () => {
     expect(customTx.change[0].assets).toHaveLength(0);
     expect(customTx.change[0].value).toBe(SAFE_MIN_BOX_VALUE + changeValue);
     expect(customTx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
+  });
+
+  describe("Minimum box value of explicit outputs", () => {
+    const input = mockUTxO({ value: SAFE_MIN_BOX_VALUE * 100n, ergoTree: a1.ergoTree });
+    const buildTo = (value: bigint, configure: ConfigureCallback = () => {}) =>
+      new TransactionBuilder(height)
+        .from(input)
+        .to([
+          new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address),
+          new OutputBuilder(value, a2.address)
+        ])
+        .sendChangeTo(a1.address)
+        .payMinFee()
+        .configure(configure)
+        .build();
+
+    // exact serialized size of the second output, when holding a value encoded in 3 bytes
+    const size = BigInt(serializeBox(buildTo(SAFE_MIN_BOX_VALUE).outputs[1]).length);
+    const minValue = size * BOX_VALUE_PER_BYTE;
+
+    it("Should throw if an output holds less than the minimum value", () => {
+      let error: unknown;
+      try {
+        buildTo(2n);
+      } catch (e) {
+        error = e;
+      }
+
+      expect(error).toBeInstanceOf(InsufficientBoxValue);
+      // 2n is encoded in a single byte, instead of 3
+      expect(error).toMatchObject({
+        index: 1,
+        value: 2n,
+        minValue: (size - 2n) * BOX_VALUE_PER_BYTE
+      });
+    });
+
+    it("Should accept the exact minimum value and reject 1 nanoERG less", () => {
+      expect(buildTo(minValue).outputs[1].value).toBe(minValue);
+      expect(() => buildTo(minValue - 1n)).toThrow(InsufficientBoxValue);
+    });
+
+    it("Should use custom valuePerByte", () => {
+      const customValue = size * 500n;
+
+      expect(() => buildTo(minValue, (s) => s.setValuePerByte(500n))).toThrow(InsufficientBoxValue);
+      expect(buildTo(customValue, (s) => s.setValuePerByte(500n)).outputs[1].value).toBe(
+        customValue
+      );
+    });
+
+    it("Should enforce the minimum value for the fee output", () => {
+      const builder = new TransactionBuilder(height)
+        .from(input)
+        .sendChangeTo(a1.address)
+        .payFee(1n);
+
+      expect(() => builder.build()).toThrow(InsufficientBoxValue);
+    });
+
+    it("Should accept estimated minimum values", () => {
+      const tx = new TransactionBuilder(height)
+        .from(input)
+        .to(new OutputBuilder(estimateMinBoxValue(), a2.address).mintToken({ amount: 100n }))
+        .sendChangeTo(a1.address)
+        .build();
+
+      expect(tx.outputs).toHaveLength(2);
+    });
+
+    it("Should allow dust outputs if explicitly configured", () => {
+      const tx = buildTo(2n, (settings) => settings.allowDustOutputs());
+
+      expect(tx.outputs[1].value).toBe(2n);
+    });
   });
 
   it("Should enforce minimum box value for isolated ERG change boxes", () => {

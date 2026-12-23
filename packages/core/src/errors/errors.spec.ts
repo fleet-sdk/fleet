@@ -6,6 +6,7 @@ describe("Core errors", () => {
   it.each([
     new errors.DuplicateInputError("id"),
     new errors.DuplicateInputSelectionError(),
+    new errors.InsufficientBoxValue(0, 1n, 2n),
     new errors.InsufficientInputs({ nanoErgs: 1n }),
     new errors.InsufficientTokenAmount(),
     new errors.InvalidAddress("address"),

@@ -6,7 +6,9 @@ import {
   utxoDiff,
   utxoSum
 } from "@fleet-sdk/common";
+import { ErgoBox, InsufficientBoxValue } from "@fleet-sdk/core";
 import { bigintBE, hex } from "@fleet-sdk/crypto";
+import { estimateBoxSize } from "@fleet-sdk/serializer";
 import type { ErgoHDKey } from "@fleet-sdk/wallet";
 import {
   type BlockchainParameters,
@@ -69,6 +71,8 @@ export function execute(
   });
 
   try {
+    ensureMinBoxValues(unsignedTx, params.parameters.minValuePerByte);
+
     const builder = ProverBuilder$.create(params.parameters, params.network);
     for (const key of keys) {
       builder.withDLogSecret(bigintBE.encode(key.privateKey as Uint8Array));
@@ -89,6 +93,19 @@ export function execute(
     return { success: true };
   } catch (e) {
     return { success: false, reason: e as Error };
+  }
+}
+
+/**
+ * The interpreter only evaluates scripts, so the minimum box value, which
+ * is a transaction validation rule of the node, needs to be checked apart.
+ */
+function ensureMinBoxValues(tx: EIP12UnsignedTransaction, valuePerByte: number): void {
+  for (const [index, output] of tx.outputs.entries()) {
+    // the id is only a placeholder, as it has a fixed size
+    const box = new ErgoBox(output, tx.inputs[0].boxId, index);
+    const minValue = BigInt(estimateBoxSize(box)) * BigInt(valuePerByte);
+    if (box.value < minValue) throw new InsufficientBoxValue(index, box.value, minValue);
   }
 }
 

@@ -61,6 +61,18 @@ It also throws if the contents of an input or data input don't match its `boxId`
 
 ERG-only change boxes must now hold the minimum box value. A build that used to leave dust as change selects another input, or throws `InsufficientInputs` if there isn't one. See [Change Boxes Cost ERG Too](/best-practices/fees#change-boxes-cost-erg-too).
 
+### Minimum Value of Outputs
+
+`build()` throws `InsufficientBoxValue` if any output, including the fee, holds less than the minimum for its size, and `MockChain` rejects such transactions as a node would. Raise the value, or use [`estimateMinBoxValue()`](/best-practices/fees#paying-the-exact-minimum-box-value). If a test needs dust outputs, allow them in both places:
+
+```ts
+import { TransactionBuilder } from "@fleet-sdk/core";
+import { MockChain } from "@fleet-sdk/mock-chain";
+
+new TransactionBuilder(height).configure((settings) => settings.allowDustOutputs());
+new MockChain({ parameters: { minValuePerByte: 0 } });
+```
+
 ### Built Transactions Are Copies
 
 `build()` no longer sets the creation height or registers of the `OutputBuilder`s you pass in. The arrays and boxes returned by `ErgoUnsignedTransaction` are copies, so changing them doesn't change the transaction. Set context extensions on inputs before building.
@@ -153,7 +165,7 @@ Highlights that change how you write code. See the changelogs for everything els
 | --- | --- |
 | all 0.13.0 (beta) | **Breaking:** Node.js 22 or later, and the changes in [Upgrading to 0.13](#upgrading-to-0-13) |
 | common 0.13.0 (beta) | `decimalize()` and `undecimalize()` are deprecated |
-| core 0.13.0 (beta) | `OutputBuilder.clone()`, and `setValuePerByte()` for change boxes |
+| core 0.13.0 (beta) | `OutputBuilder.clone()`, `setValuePerByte()`, and `allowDustOutputs()` |
 | wallet 0.13.0 (beta) | `Prover.signInput()`, and `null` entries in a `KeyMap` for inputs without a proof |
 | compiler 0.13.0 (beta) | ErgoTree versions 2 and 3, and `Network` values for the `network` option |
 | serializer 0.13.0 (beta) | Boxes with ErgoTrees that don't declare their size, `readErgoTree()`, and more type classes |

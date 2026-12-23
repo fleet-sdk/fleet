@@ -101,6 +101,19 @@ A selection strategy returned the same box more than once.
 
 More than `MAX_TOKENS_PER_BOX` (100) distinct tokens were added to one output.
 
+### InsufficientBoxValue
+
+An output holds less than the [minimum value](/ergo/transactions#minimum-box-value) for its size. Thrown when building, and by `MockChain` when executing.
+
+```ts
+class InsufficientBoxValue extends FleetError {
+  readonly index: number;
+  readonly value: bigint;
+  readonly minValue: bigint;
+  constructor(index: number, value: bigint, minValue: bigint);
+}
+```
+
 ### InsufficientTokenAmount
 
 `TokensCollection.remove()` was asked to subtract more of a token than the collection holds, or an output was built with a negative token amount.

@@ -22,7 +22,7 @@ There is no gas estimation on Ergo: the fee is a fixed amount you choose. When a
 
 ## Paying the Exact Minimum Box Value
 
-Every output must hold at least 360 nanoERG per byte of its serialized size. `SAFE_MIN_BOX_VALUE` (0.001 ERG) is a convenient flat amount that covers small boxes, but it's about 25 times more than a one-token box needs, and it's not enough for very large boxes.
+Every output must hold at least 360 nanoERG per byte of its serialized size. `SAFE_MIN_BOX_VALUE` (0.001 ERG) is a convenient flat amount that covers small boxes, but it's about 25 times more than a one-token box needs, and it's not enough for very large boxes. `build()` throws `InsufficientBoxValue` if an output, including the fee, holds less than the minimum.
 
 To pay exactly the minimum, pass `estimateMinBoxValue()` as the output's value. The value is calculated when the transaction is built, from the output's final size:
 
@@ -54,7 +54,7 @@ Every change box needs its own minimum value, whether it holds tokens or only ER
 
 It also applies to plain payments. If paying would leave less than about 0.00003 ERG as change, the builder adds another input, or throws `InsufficientInputs` if there isn't one. Inputs that match the outputs and fee exactly need no change box.
 
-The minimum is calculated at 360 nanoERG per byte. If miners vote to change the network parameter, or you want a margin, set another rate for change boxes:
+The minimum is calculated at 360 nanoERG per byte. If miners vote to change the network parameter, or you want a margin, set another rate. It applies to every output, so pass the same rate to `estimateMinBoxValue()`:
 
 ```ts
 new TransactionBuilder(height).configure((settings) => settings.setValuePerByte(500n));
