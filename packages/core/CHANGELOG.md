@@ -1,5 +1,21 @@
 # @fleet-sdk/core
 
+## 0.13.0-beta.1
+
+### Minor Changes
+
+- f93ecb1: Make all error classes, and errors thrown by `ErgoAddress`, extend `FleetError`, so `name` is the class name instead of `"Error"`
+- f93ecb1: Export `NonStandardizedMinting` and the `TransactionBuilderSettings`, `FleetPluginContext`, `ErgoBoxCandidate`, `ErgoUnsignedTransactionChain`, `SelectionTarget`, `ISelectionStrategy` and `SelectorFunction` types
+
+### Patch Changes
+
+- f93ecb1: Fix swapped error messages of `UndefinedCreationHeight` and `UndefinedMintingContext`
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+  - @fleet-sdk/serializer@0.13.0-beta.1
+  - @fleet-sdk/common@0.13.0-beta.1
+
 ## 0.13.0-beta.0
 
 ### Minor Changes

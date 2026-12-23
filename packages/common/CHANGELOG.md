@@ -1,5 +1,15 @@
 # @fleet-sdk/common
 
+## 0.13.0-beta.1
+
+### Minor Changes
+
+- f93ecb1: Deprecate `decimalize()` and `undecimalize()`, use a decimal library such as `bignumber.js` instead. Both will be removed in `v1.0.0`
+
+### Patch Changes
+
+- f93ecb1: Fix type inference of `ensureUTxOBigInt()` when passed directly as a callback
+
 ## 0.13.0-beta.0
 
 ### Minor Changes

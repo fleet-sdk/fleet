@@ -1,5 +1,17 @@
 # @fleet-sdk/serializer
 
+## 0.13.0-beta.1
+
+### Minor Changes
+
+- f93ecb1: Export `STuple` constructor and `AvlTreeData`, `AvlTreeFlags`, `SConstructor` and `BigIntInput` types
+
+### Patch Changes
+
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+  - @fleet-sdk/common@0.13.0-beta.1
+
 ## 0.13.0-beta.0
 
 ### Minor Changes

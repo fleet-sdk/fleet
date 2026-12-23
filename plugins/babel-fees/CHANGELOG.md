@@ -1,5 +1,23 @@
 # @fleet-sdk/babel-fees-plugin
 
+## 0.2.0-beta.1
+
+### Minor Changes
+
+- f93ecb1: Export `BABEL_FEE_CONTRACT_TEMPLATE`, the Babel Fee contract template as hex
+
+### Patch Changes
+
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+  - @fleet-sdk/core@0.13.0-beta.1
+  - @fleet-sdk/serializer@0.13.0-beta.1
+  - @fleet-sdk/common@0.13.0-beta.1
+
 ## 0.2.0-beta.0
 
 ### Minor Changes

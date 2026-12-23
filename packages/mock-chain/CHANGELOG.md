@@ -1,5 +1,24 @@
 # @fleet-sdk/mock-chain
 
+## 0.13.0-beta.1
+
+### Minor Changes
+
+- f93ecb1: Export `MockUTxOCollection` type
+
+### Patch Changes
+
+- f93ecb1: Preserve the party type when chaining `addBalance()`, `withBalance()`, `addUTxOs()` and `withUTxOs()`
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+- Updated dependencies [f93ecb1]
+  - @fleet-sdk/core@0.13.0-beta.1
+  - @fleet-sdk/serializer@0.13.0-beta.1
+  - @fleet-sdk/common@0.13.0-beta.1
+
 ## 0.13.0-beta.0
 
 ### Minor Changes
