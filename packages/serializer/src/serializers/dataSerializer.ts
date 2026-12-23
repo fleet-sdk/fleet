@@ -24,6 +24,29 @@ const TRIVIAL_PROP_FALSE_OP = 0xd2;
 const TRIVIAL_PROP_TRUE_OP = 0xd3;
 
 /**
+ * Checks if the bytes are an encoded group element: a compressed point, or the
+ * all-zeros point at infinity. These prefixes never collide with SigmaBoolean opcodes.
+ */
+function isGroupElement(bytes: Uint8Array): boolean {
+  return bytes.length === GROUP_ELEMENT_LENGTH && bytes[0] <= 0x03 && bytes[0] !== 0x01;
+}
+
+function isSigmaBooleanOp(op: number): boolean {
+  switch (op) {
+    case PROVE_DLOG_OP:
+    case PROVE_DH_TUPLE_OP:
+    case CAND_OP:
+    case COR_OP:
+    case CTHRESHOLD_OP:
+    case TRIVIAL_PROP_FALSE_OP:
+    case TRIVIAL_PROP_TRUE_OP:
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
  * Advances the reader past a SigmaBoolean whose opcode was already read.
  */
 function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
@@ -182,8 +205,17 @@ export const dataSerializer = {
         case descriptors.groupElement.code:
           return writer.writeBytes(data as Uint8Array);
         case descriptors.sigmaProp.code: {
-          const node = data as SConstant<SConstant<Uint8Array>>;
-          if (node.type === descriptors.groupElement) {
+          if (data instanceof Uint8Array) {
+            // `deserialize` unwraps ProveDlog to its group element, and keeps
+            // any other proposition as raw bytes, opcode included.
+            if (isGroupElement(data)) return writer.write(PROVE_DLOG_OP).writeBytes(data);
+            if (isSigmaBooleanOp(data[0])) return writer.writeBytes(data);
+
+            throw Error("Serialization error: SigmaProp operation not implemented.");
+          }
+
+          const node = data as SConstant<Uint8Array> | undefined;
+          if (node?.type === descriptors.groupElement) {
             writer.write(PROVE_DLOG_OP);
             return dataSerializer.serialize(node.data, node.type, writer);
           }

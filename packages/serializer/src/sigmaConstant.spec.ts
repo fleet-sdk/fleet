@@ -40,6 +40,7 @@ import {
   SBool,
   SByte,
   SColl,
+  SCollType,
   SGroupElement,
   SInt,
   SLong,
@@ -49,6 +50,7 @@ import {
   SUnit
 } from "./types/";
 import { SAvlTree, SBox, STuple } from "./types/constructors";
+import { descriptors } from "./types/descriptors";
 
 describe("Primitive types serialization and parsing", () => {
   it.each(boolVectors)("Should road-trip SBool($value)", (tv) => {
@@ -147,6 +149,65 @@ describe("Primitive types serialization and parsing", () => {
     expect(SSigmaProp(SGroupElement(hex.decode(tv.value))).toHex()).to.be.equal(tv.hex);
 
     expect(SConstant.from(tv.hex).data).to.be.deep.equal(hex.decode(tv.value));
+    expect(SConstant.from(tv.hex).toHex()).to.be.equal(tv.hex);
+  });
+
+  it("Should round-trip deserialized SSigmaProp in primitive, coll, and tuple forms", () => {
+    const pkHex = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+    const propHex = `08cd${pkHex}`;
+    expect(SConstant.from(propHex).toHex()).to.be.equal(propHex);
+
+    const collHex = SColl(SSigmaProp, [SGroupElement(pkHex)]).toHex();
+    expect(SConstant.from(collHex).toHex()).to.be.equal(collHex);
+
+    const tupleHex = STuple(SInt(1), SSigmaProp(SGroupElement(pkHex))).toHex();
+    expect(SConstant.from(tupleHex).toHex()).to.be.equal(tupleHex);
+  });
+
+  const ge = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+  it.each([
+    { name: "ProveDlog", prop: `cd${ge}` },
+    { name: "ProveDlog(infinity)", prop: `cd${"00".repeat(33)}` },
+    { name: "ProveDHTuple", prop: `ce${ge.repeat(4)}` },
+    { name: "CAND", prop: `9602cd${ge}ce${ge.repeat(4)}` },
+    { name: "COR", prop: `9702cd${ge}d3` },
+    { name: "CTHRESHOLD", prop: `980203cd${ge}cd${ge}d2` },
+    { name: "33-byte CAND", prop: `961f${"d3".repeat(31)}` },
+    { name: "TrivialProp.False", prop: "d2" },
+    { name: "TrivialProp.True", prop: "d3" }
+  ])("Should re-serialize SSigmaProp from parsed data: $name", ({ prop }) => {
+    // rebuild from data to bypass the bytes cached by SConstant.from
+    const reserialize = (hex: string) => {
+      const parsed = SConstant.from(hex);
+      return new SConstant(parsed.type, parsed.data).toHex();
+    };
+
+    const single = `08${prop}`;
+    expect(reserialize(single)).to.be.equal(single);
+
+    const coll = `1402${prop}${prop}`;
+    expect(reserialize(coll)).to.be.equal(coll);
+
+    const tuple = `400802${prop}`; // (SInt, SSigmaProp)
+    expect(reserialize(tuple)).to.be.equal(tuple);
+  });
+
+  it("Should serialize SSigmaProp from raw ProveDlog bytes, opcode included", () => {
+    const sigmaProp = new SConstant(SSigmaProp(), hex.decode(`cd${ge}`));
+
+    expect(sigmaProp.toHex()).to.be.equal(`08cd${ge}`);
+    expect(sigmaProp.toHex()).to.be.equal(SSigmaProp(SGroupElement(ge)).toHex());
+  });
+
+  it.each([
+    { name: "empty", bytes: [] },
+    { name: "unknown opcode", bytes: [0xff] },
+    { name: "short group element", bytes: [0x02, 0x79] },
+    { name: "invalid group element prefix", bytes: [0x01, ...new Array(32).fill(0)] }
+  ])("Should not serialize SSigmaProp from unrecognized bytes: $name", ({ bytes }) => {
+    expect(() => new SConstant(SSigmaProp(), Uint8Array.from(bytes)).toHex()).to.throw(
+      "Serialization error: SigmaProp operation not implemented."
+    );
   });
 
   it("Should coerce alternative input types", () => {
@@ -271,6 +332,69 @@ describe("SColl serialization and parsing", () => {
   it("Should return a Uint8Array instance when parsing SColl[SByte] type", () => {
     expect(SConstant.from("0e0a46656d616c6520233035").data).to.be.instanceof(Uint8Array);
   });
+
+  it("Should serialize empty SColl[SByte] from empty string", () => {
+    const empty = SColl(SByte, "");
+    expect(empty).to.be.instanceOf(SConstant);
+    expect(empty.data).to.be.instanceOf(Uint8Array);
+    expect(empty.data).to.be.deep.equal(new Uint8Array());
+    expect(empty.toHex()).to.be.equal("0e00");
+  });
+
+  it("Should serialize empty and non-empty collections of non-embeddable types", () => {
+    const emptyAvl = new SConstant(new SCollType(descriptors.avlTree), []);
+    expect(emptyAvl.toHex()).to.be.equal("0c6400");
+    expect(SConstant.from("0c6400").data).to.be.deep.equal([]);
+    expect(SConstant.from("0c6400").toHex()).to.be.equal("0c6400");
+
+    const emptyBox = new SConstant(new SCollType(descriptors.box), []);
+    expect(emptyBox.toHex()).to.be.equal("0c6300");
+    expect(SConstant.from("0c6300").data).to.be.deep.equal([]);
+    expect(SConstant.from("0c6300").toHex()).to.be.equal("0c6300");
+
+    const emptyUnit = new SConstant(new SCollType(descriptors.unit), []);
+    expect(emptyUnit.toHex()).to.be.equal("0c6200");
+    expect(SConstant.from("0c6200").data).to.be.deep.equal([]);
+    expect(SConstant.from("0c6200").toHex()).to.be.equal("0c6200");
+
+    const avlColl = new SConstant(new SCollType(descriptors.avlTree), [avlTreeVectors[0].data]);
+    expect(SConstant.from(avlColl.toHex()).data).to.be.deep.equal([avlTreeVectors[0].data]);
+
+    const boxColl = new SConstant(new SCollType(descriptors.box), [sBoxVectors[0].value]);
+    expect(boxColl.toHex()).to.be.equal(`0c6301${sBoxVectors[0].hex.slice(2)}`);
+    expect(SConstant.from(boxColl.toHex()).toHex()).to.be.equal(boxColl.toHex());
+  });
+
+  it("Should serialize nested collections and tuples larger than 4096 bytes", () => {
+    const largeBytes = new Uint8Array(5000).fill(0xab);
+    const nestedBytes = SColl(SColl(SByte), [largeBytes]);
+    const nestedBytesHex = nestedBytes.toHex();
+    expect(SConstant.from(nestedBytesHex).data).to.be.deep.equal([largeBytes]);
+    expect(SConstant.from(nestedBytesHex).toHex()).to.be.equal(nestedBytesHex);
+
+    const largeInts = Array.from({ length: 5000 }, (_, i) => i);
+    const nestedIntsHex = SColl(SColl(SInt), [largeInts]).toHex();
+    expect(SConstant.from(nestedIntsHex).data).to.be.deep.equal([largeInts]);
+
+    const firstBytes = new Uint8Array(3000).fill(1);
+    const secondBytes = new Uint8Array(3000).fill(2);
+    const largePair = STuple(SColl(SByte, firstBytes), SColl(SByte, secondBytes));
+    const largePairHex = largePair.toHex();
+    expect(SConstant.from(largePairHex).data).to.be.deep.equal([firstBytes, secondBytes]);
+
+    const firstInts = Array.from({ length: 3000 }, () => 1);
+    const secondInts = Array.from({ length: 3000 }, () => 2);
+    const largeIntTuple = STuple(SColl(SInt, firstInts), SColl(SInt, secondInts));
+    const largeIntTupleHex = largeIntTuple.toHex();
+    expect(SConstant.from(largeIntTupleHex).data).to.be.deep.equal([firstInts, secondInts]);
+
+    const collOfPairsType = new SCollType(
+      new STupleType([new SCollType(descriptors.byte), descriptors.int])
+    );
+    const collOfPairs = new SConstant(collOfPairsType, [[largeBytes, 42]]);
+    const collOfPairsHex = collOfPairs.toHex();
+    expect(SConstant.from(collOfPairsHex).data).to.be.deep.equal([[largeBytes, 42]]);
+  });
 });
 
 describe("stypeof", () => {
@@ -392,6 +516,10 @@ describe("Not implemented types", () => {
     expect(() => SSigmaProp(new SConstant(unimplementedType, Uint8Array.from([0]))).bytes).to.throw(
       "Serialization error: SigmaProp operation not implemented."
     );
+
+    expect(() => {
+      dataSerializer.serialize(undefined, SSigmaProp(), new SigmaByteWriter(1));
+    }).to.throw("Serialization error: SigmaProp operation not implemented.");
 
     // not implemented SSigmaProp expression
     expect(() => {
