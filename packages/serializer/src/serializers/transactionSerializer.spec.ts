@@ -113,6 +113,31 @@ describe("Transaction serializer", () => {
     expect(deserialized.id).toBe(expectedId);
   });
 
+  // Wire bytes from https://github.com/mwaddip/santa/blob/59e17bcfc6901c612b8677829e1b5278d072329c/vectors/wire/v6/authored/Transaction.context_extension_duplicate_ids.json
+  // Transaction and output box ids computed by the JVM node (ergo 6.0.8)
+  test.each([
+    {
+      name: "ext-dup-ids-05-07-05-collapse#0",
+      hex: "01a05d90c50251aea28100ccaa1da38004fb5a04154bfa300a600f3c10d130816a00030504020704040504060000018094ebdc030008d3010000",
+      extension: { "5": "0406", "7": "0404" },
+      txId: "048b3d0ce1f857b53652fa6aa06af2fa4265c857ce20998e18fbc202179752a1",
+      boxId: "a20df29ac28a66b23b75711969991186d3e512cd51018ed22107838d499d3da5"
+    },
+    {
+      name: "ext-dup-ids-07-05-07-collapse#1",
+      hex: "01a05d90c50251aea28100ccaa1da38004fb5a04154bfa300a600f3c10d130816a00030704020504040704060000018094ebdc030008d3010000",
+      extension: { "5": "0404", "7": "0406" },
+      txId: "eaae55f0f8e2bcac774d7a25f01a1b73b28cbb4efafb5cb4b0ceb787ec9252bd",
+      boxId: "9b29d14d7ecb222fa30703568ab3c3eacf20f14acb1fccf7e093cc076638054d"
+    }
+  ])("should compute txId from collapsed repeated ContextExtension keys [$name]", (tv) => {
+    const deserialized = deserializeTransaction(tv.hex);
+
+    expect(deserialized.id).toBe(tv.txId);
+    expect(deserialized.inputs[0]).toMatchObject({ extension: tv.extension });
+    expect(deserialized.outputs[0].boxId).toBe(tv.boxId);
+  });
+
   it("should normalize all inputs to signed shape when only some inputs have proofs", () => {
     const baseTx = deserializableTxVectors[0].tx;
     const mixedTx = {
