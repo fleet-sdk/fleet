@@ -158,6 +158,51 @@ describe("Transaction serializer", () => {
     expect(deserialized.inputs).toEqual(mixedTx.inputs);
   });
 
+  it("should return signed inputs without proofs when signed is true", () => {
+    const { boxId } = deserializableTxVectors[0].tx.inputs[0];
+    const tx = {
+      ...deserializableTxVectors[0].tx,
+      inputs: [
+        { boxId, spendingProof: { proofBytes: "", extension: {} } },
+        { boxId, spendingProof: { proofBytes: "", extension: { "0": "0402" } } }
+      ]
+    } as SignedTransaction;
+    const bytes = serializeTransaction(tx).toBytes();
+
+    const signed = deserializeTransaction(bytes, { signed: true });
+    expect(signed.inputs).toEqual(tx.inputs);
+    expect(serializeTransaction(signed).toBytes()).toEqual(bytes);
+
+    // The bytes alone can't tell these inputs from unsigned ones
+    const detected = deserializeTransaction(bytes);
+    expect(detected.inputs).toEqual([
+      { boxId, extension: {} },
+      { boxId, extension: { "0": "0402" } }
+    ]);
+    expect(detected.id).toBe(signed.id);
+  });
+
+  it("should return unsigned inputs and keep the id when signed is false", () => {
+    const bytes = serializeTransaction(raffleSignedTransaction).toBytes();
+
+    const unsigned = deserializeTransaction(bytes, { signed: false });
+    expect(unsigned.id).toBe(raffleSignedTransaction.id);
+    expect(unsigned.inputs).toEqual(
+      raffleSignedTransaction.inputs.map(({ boxId, spendingProof }) => ({
+        boxId,
+        extension: spendingProof?.extension ?? {}
+      }))
+    );
+  });
+
+  it("should detect the shape when signed is undefined", () => {
+    const bytes = serializeTransaction(raffleSignedTransaction).toBytes();
+
+    expect(deserializeTransaction(bytes, { signed: undefined })).toEqual(
+      deserializeTransaction(bytes)
+    );
+  });
+
   it("should reject trailing bytes after a transaction", () => {
     const serialized = serializeTransaction(deserializableTxVectors[0].tx).toBytes();
     const withTrailing = new Uint8Array(serialized.length + 1);

@@ -99,10 +99,35 @@ function getDistinctTokenIds(outputs: readonly BoxCandidate<Amount>[]) {
   return Array.from(tokenIds);
 }
 
-export function deserializeTransaction<T extends Transaction>(input: ByteInput): T {
+export type DeserializeTransactionOptions = {
+  /**
+   * Shape of the returned inputs: `true` for signed, `false` for unsigned, dropping any proofs.
+   * If omitted, inputs are signed when at least one has a proof. Set it when the transaction may
+   * only spend contracts, as signed inputs without proofs are encoded just like unsigned ones.
+   */
+  signed?: boolean;
+};
+
+export function deserializeTransaction(
+  input: ByteInput,
+  options: { signed: true }
+): SignedTransaction;
+export function deserializeTransaction(
+  input: ByteInput,
+  options: { signed: false }
+): UnsignedTransaction;
+export function deserializeTransaction<T extends Transaction>(input: ByteInput): T;
+export function deserializeTransaction(
+  input: ByteInput,
+  options?: DeserializeTransactionOptions
+): Transaction;
+export function deserializeTransaction(
+  input: ByteInput,
+  options?: DeserializeTransactionOptions
+): Transaction {
   const reader = new SigmaByteReader(input);
   const rawInputs = reader.readArray(readRawInput);
-  const signed = rawInputs.some((input) => input.proofBytes !== "");
+  const signed = options?.signed ?? rawInputs.some((input) => input.proofBytes !== "");
   const inputs = rawInputs.map((input) => {
     const { boxId, proofBytes } = input;
     const extension = Object.fromEntries(input.extension);
@@ -135,7 +160,7 @@ export function deserializeTransaction<T extends Transaction>(input: ByteInput):
     inputs,
     dataInputs,
     outputs
-  } as T;
+  } as Transaction;
 }
 
 type RawInput = { boxId: string; proofBytes: string; extension: Map<number, string> };

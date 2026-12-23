@@ -78,7 +78,7 @@ boxId === box.boxId; // true for a genuine box
 estimateBoxSize(box); // size in bytes, used for minimum box value
 ```
 
-`deserializeTransaction(bytes)` reads a signed or unsigned transaction from its binary encoding and recomputes its ID and output box IDs.
+`deserializeTransaction(bytes)` reads a signed or unsigned transaction from its binary encoding and recomputes its ID and output box IDs. A signed transaction without any proofs, such as one that only spends contracts, looks the same as an unsigned one in binary. If you know which one you have, pass `{ signed: true }` or `{ signed: false }` to get the matching type.
 
 ## Writing Custom Binary Formats
 
