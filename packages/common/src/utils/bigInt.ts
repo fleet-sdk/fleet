@@ -46,6 +46,8 @@ type ParsingOptions = {
  */
 export function undecimalize(input: string, options?: ParsingOptions | number): bigint {
   if (!input) return _0n;
+  input = input.trim();
+  if (!input) return _0n;
 
   const parsedOptions = typeof options === "number" ? { decimals: options } : options;
   const decimals = parsedOptions?.decimals || 0;
@@ -114,15 +116,18 @@ export function decimalize(value: Amount, options?: FormattingOptions | number):
   const decimals = parsedOptions.decimals || 0;
   const decimalMark = parsedOptions.decimalMark || ".";
 
+  const isNegative = value < _0n;
+  const abs = isNegative ? -value : value;
   const pow = _10n ** BigInt(decimals);
-  const integer = value / pow;
-  const decimal = value - integer * pow;
-
-  return buildFormattedDecimal(integer.toString(10), decimal.toString(10), {
+  const integer = abs / pow;
+  const decimal = abs - integer * pow;
+  const formatted = buildFormattedDecimal(integer.toString(10), decimal.toString(10), {
     ...parsedOptions,
     decimals,
     decimalMark
   });
+
+  return isNegative ? `-${formatted}` : formatted;
 }
 
 /**
