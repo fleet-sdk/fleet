@@ -223,40 +223,18 @@ function ensureBigInt(number: string | number | bigint | boolean): bigint
 
 #### decimalize()
 
-Formats a base-unit amount as a decimal string, for display. See [Amounts and Decimals](/ergo/amounts#converting-at-the-edges).
+**Deprecated.** Formats a base-unit amount as a decimal string. Will be removed in 1.0. See [Migration](/migration#decimalize-and-undecimalize).
 
 ```ts
 function decimalize(value: Amount, options?: number | { decimals: number; thousandMark?: string; decimalMark?: string }): string
 ```
 
-**Example**
-
-```ts
-import { decimalize } from "@fleet-sdk/common";
-
-decimalize(2_500_000_000n, 9); // "2.5"
-decimalize("123456", { decimals: 2, thousandMark: "," }); // "1,234.56"
-```
-
 #### undecimalize()
 
-Parses a decimal string, such as user input, into base units. See [Amounts and Decimals](/ergo/amounts#converting-at-the-edges).
+**Deprecated.** Parses a decimal string into base units. Strips invalid characters instead of rejecting them, so it can return wrong amounts. Will be removed in 1.0. See [Migration](/migration#decimalize-and-undecimalize).
 
 ```ts
 function undecimalize(input: string, options?: number | { decimals?: number; decimalMark?: string }): bigint
-```
-
-- `options`: the number of decimals, or an object with `decimals` (if omitted, every decimal place is kept, so `undecimalize("1.23")` is `123n`) and `decimalMark` (default: `.`).
-- **Returns** the amount in base units. Decimal places beyond `decimals` are not truncated, so `undecimalize("1.239", 2)` is `1239n`; limit the input to `decimals` places first. An empty or blank string returns `0n`.
-- **Throws** if the input has more than one decimal mark. Other non-digit characters are stripped, not rejected, so validate user input first.
-
-**Example**
-
-```ts
-import { undecimalize } from "@fleet-sdk/common";
-
-undecimalize("2.5", 9); // 2500000000n
-undecimalize("2,5", { decimals: 9, decimalMark: "," }); // 2500000000n
 ```
 
 #### percent()

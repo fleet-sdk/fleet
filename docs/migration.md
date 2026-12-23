@@ -97,6 +97,12 @@ const hex = SInt(42).toHex(); // [!code ++]
 
 `setAdditionalRegisters()` and `setContextExtension()` accept constants directly, so you rarely need the hex at all.
 
+### `decimalize()` and `undecimalize()`
+
+Both will be removed from `@fleet-sdk/common` in 1.0. Use a decimal library instead; [Converting at the Edges](/ergo/amounts#converting-at-the-edges) has replacements for both, built on `bignumber.js`.
+
+Replace `undecimalize()` first. It strips characters it doesn't understand instead of rejecting them, so `undecimalize("1,5", 9)` returns 15 ERG rather than 1.5, and `undecimalize("abc", 9)` returns `0n`.
+
 ### Decoding with `parse()` and `SParse()`
 
 `parse()` from `@fleet-sdk/serializer` and `SParse()` from `@fleet-sdk/core` return only the data and throw (or silently return `undefined` in `"safe"` mode) on invalid input. `decode()` returns the full constant, including its type, or `undefined`:
@@ -141,6 +147,7 @@ Highlights that change how you write code. See the changelogs for everything els
 | Package and version | Change |
 | --- | --- |
 | all 0.13.0 (beta) | **Breaking:** Node.js 22 or later, and the changes in [Upgrading to 0.13](#upgrading-to-0-13) |
+| common 0.13.0 (beta) | `decimalize()` and `undecimalize()` are deprecated |
 | core 0.13.0 (beta) | `OutputBuilder.clone()`, and `setValuePerByte()` for change boxes |
 | wallet 0.13.0 (beta) | `Prover.signInput()`, and `null` entries in a `KeyMap` for inputs without a proof |
 | compiler 0.13.0 (beta) | ErgoTree versions 2 and 3, and `Network` values for the `network` option |

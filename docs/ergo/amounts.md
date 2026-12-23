@@ -57,16 +57,28 @@ Fleet accepts amounts as a `bigint` or a numeric string, and returns `bigint`.
 
 Keep amounts in base units everywhere inside your application: in state, API payloads, databases, and comparisons. Convert only at the edges, when you show an amount to a person or read one they typed.
 
-Converting means moving the decimal point by the asset's number of decimals. `@fleet-sdk/common` includes two optional helpers for this:
+Converting means moving the decimal point by the asset's number of decimals. Use a decimal library for this, such as [`bignumber.js`](https://github.com/MikeMcl/bignumber.js):
 
+<!-- no-typecheck -->
 ```ts
-import { decimalize, undecimalize } from "@fleet-sdk/common";
+import BigNumber from "bignumber.js";
 
-decimalize(1_500_000_000n, 9); // "1.5", for display
-undecimalize("1.5", 9); // 1500000000n, from user input
+/** Base units to text, for display. */
+function formatAmount(amount: bigint, decimals: number): string {
+  return new BigNumber(amount.toString()).shiftedBy(-decimals).toFormat();
+}
+
+/** Text to base units, from user input. */
+function parseAmount(text: string, decimals: number): bigint {
+  const amount = new BigNumber(text).shiftedBy(decimals);
+  if (!amount.isInteger() || amount.isNegative()) throw new Error("Enter a valid amount.");
+
+  return BigInt(amount.toFixed());
+}
+
+formatAmount(1_500_000_000n, 9); // "1.5"
+parseAmount("1.5", 9); // 1500000000n
 ```
-
-[`decimalize()`](/api/common#decimalize) also inserts thousands separators. [`undecimalize()`](/api/common#undecimalize) expects `.` as the decimal mark unless you set `decimalMark`. It doesn't reject non-numeric text or extra decimal places, so validate user input first. Any decimal library also works; what matters is that the conversion happens once, at the edge.
 
 ::: warning Never use `parseFloat()` for amounts
 For a token with 2 decimals, `parseFloat("2.3") * 100` is `229.99999999999997`, and truncating it gives 229 base units instead of 230. Parse text straight into a `bigint`.
@@ -80,7 +92,6 @@ For a token with 2 decimals, `parseFloat("2.3") * 100` is `229.99999999999997`, 
 | Token amount | `bigint` base units: `addTokens()`, `mintToken()`, `burnTokens()` |
 | Token decimals | `mintToken({ decimals })` writes them to `R6` |
 | Common amounts | `RECOMMENDED_MIN_FEE_VALUE` and `SAFE_MIN_BOX_VALUE`, in nanoERG |
-| Display and input | `decimalize()` and `undecimalize()` from `@fleet-sdk/common` |
 
 ## Next Steps
 

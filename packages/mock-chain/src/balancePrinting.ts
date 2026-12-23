@@ -1,4 +1,4 @@
-import { type Amount, decimalize, some } from "@fleet-sdk/common";
+import { type Amount, some } from "@fleet-sdk/common";
 import { type ArrayChange, diffArrays } from "diff";
 import pc from "picocolors";
 import type { AssetMetadataMap } from "./mockChain";
@@ -49,10 +49,18 @@ function metaAmount(key: string, amount: Amount, metadata?: AssetMetadataMap) {
   const decimals = metadata?.get(key)?.decimals;
 
   if (decimals) {
-    return decimalize(amount, decimals);
+    return formatAmount(amount, decimals);
   }
 
   return amount.toString();
+}
+
+function formatAmount(amount: Amount, decimals: number): string {
+  const digits = amount.toString().padStart(decimals + 1, "0");
+  const integer = digits.slice(0, -decimals);
+  const fraction = digits.slice(-decimals).replace(/0+$/, "");
+
+  return fraction ? `${integer}.${fraction}` : integer;
 }
 
 export function between(
