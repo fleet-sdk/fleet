@@ -1,7 +1,7 @@
-import { type BoxCandidate, hasDuplicatesBy } from "@fleet-sdk/common";
-import { ErgoBox, SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
+import { type Box, type BoxCandidate, hasDuplicatesBy } from "@fleet-sdk/common";
+import { ErgoBox, type R4ToR5Registers, SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { hex, randomBytes } from "@fleet-sdk/crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { mockBlockchainStateContext, mockHeaders, mockUTxO } from "./objectMocking";
 
 describe("mockUTxO()", () => {
@@ -50,6 +50,28 @@ describe("mockUTxO()", () => {
     expect(utxo.index).to.be.equal(0);
 
     expect(ErgoBox.validate(utxo)).to.be.true;
+  });
+
+  it("Should preserve register types", () => {
+    const ergoTree = "0008cd03a621f820dbed198b42a2dca799a571911f2dabbd2e4d441c9aad558da63f084d";
+    const additionalRegisters: R4ToR5Registers = { R4: "0402", R5: "0404" };
+
+    const typed = mockUTxO({ ergoTree, additionalRegisters });
+    expectTypeOf(typed).toEqualTypeOf<Box<bigint, R4ToR5Registers>>();
+    expect(typed.additionalRegisters).to.be.deep.equal(additionalRegisters);
+
+    const inline = mockUTxO({ ergoTree, additionalRegisters: { R4: "0402", R5: "0404" } });
+    expectTypeOf(inline).toExtend<Box<bigint, R4ToR5Registers>>();
+    expect(inline.additionalRegisters.R6).to.be.undefined;
+  });
+
+  it("Should not assume registers when they may be omitted", () => {
+    const ergoTree = "0008cd03a621f820dbed198b42a2dca799a571911f2dabbd2e4d441c9aad558da63f084d";
+    const options: { ergoTree: string; additionalRegisters?: R4ToR5Registers } = { ergoTree };
+
+    expectTypeOf(mockUTxO({ ergoTree })).toEqualTypeOf<Box<bigint>>();
+    expectTypeOf(mockUTxO(options)).toEqualTypeOf<Box<bigint>>();
+    expect(mockUTxO(options).additionalRegisters).to.be.empty;
   });
 });
 

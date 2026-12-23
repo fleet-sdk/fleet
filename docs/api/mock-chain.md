@@ -202,8 +202,15 @@ function execute(
 Creates a box with a valid ID. Unspecified fields get defaults: value `SAFE_MIN_BOX_VALUE`, no tokens or registers, a random transaction ID, index 0.
 
 ```ts
-function mockUTxO(mock: Partial<Omit<Box<bigint>, "boxId">> & { ergoTree: string }): Box<bigint>
+type MockBoxOptions = Partial<Omit<Box<bigint>, "boxId">> & { ergoTree: string };
+
+function mockUTxO<R extends NonMandatoryRegisters>(
+  mock: MockBoxOptions & { additionalRegisters: R }
+): Box<bigint, R & NonMandatoryRegisters>
+function mockUTxO(mock: MockBoxOptions): Box<bigint>
 ```
+
+When `additionalRegisters` is given, the returned box keeps its register types.
 
 **Example**
 

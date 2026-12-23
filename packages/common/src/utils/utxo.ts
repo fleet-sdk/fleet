@@ -255,11 +255,14 @@ export type BoxAmounts = {
 
 /**
  * Ensures that the value and asset amounts of a given box are represented as BigInts.
+ * The register types of the given box are preserved.
  * @returns A new box object with BigInt representation for the value and asset amounts.
  */
 export function ensureUTxOBigInt<T extends BoxCandidate<Amount>>(
   box: T
-): [T] extends [Box<Amount>] ? Box<bigint> : BoxCandidate<bigint>;
+): [T] extends [Box<Amount>]
+  ? Box<bigint, T["additionalRegisters"] & NonMandatoryRegisters>
+  : BoxCandidate<bigint, T["additionalRegisters"] & NonMandatoryRegisters>;
 export function ensureUTxOBigInt(box: BoxCandidate<Amount>): BoxCandidate<bigint> {
   return {
     ...box,

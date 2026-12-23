@@ -1,4 +1,4 @@
-import type { Box } from "@fleet-sdk/common";
+import type { Box, NonMandatoryRegisters } from "@fleet-sdk/common";
 import { SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { hex } from "@fleet-sdk/crypto";
 import { blake2b256, randomBytes } from "@fleet-sdk/crypto";
@@ -10,6 +10,14 @@ type MockBoxOptions = Partial<Omit<Box<bigint>, "boxId">> & {
   ergoTree: string;
 };
 
+/**
+ * Mocks a UTxO with a valid box ID, filling omitted fields with default values.
+ * The types of `additionalRegisters` are preserved when provided.
+ */
+export function mockUTxO<R extends NonMandatoryRegisters>(
+  mock: MockBoxOptions & { additionalRegisters: R }
+): Box<bigint, R & NonMandatoryRegisters>;
+export function mockUTxO(mock: MockBoxOptions): Box<bigint>;
 export function mockUTxO(mock: MockBoxOptions): Box<bigint> {
   const box: Box<bigint> = {
     boxId: "",
