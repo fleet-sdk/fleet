@@ -9,12 +9,12 @@ import {
   TransactionBuilder
 } from "@fleet-sdk/core";
 import { hex } from "@fleet-sdk/crypto";
-import { Address, verify_signature } from "ergo-lib-wasm-nodejs";
+import { Address, Transaction, verify_signature } from "ergo-lib-wasm-nodejs";
 import { describe, expect, it } from "vitest";
 import { mockUTxO } from "../../../mock-chain/src"; // let's avoid circular dependencies
 import { ErgoHDKey } from "../ergoHDKey";
 import { generateMnemonic } from "../mnemonic";
-import { Prover } from "./prover";
+import { type KeyMap, Prover } from "./prover";
 
 const height = 1234209;
 const externalAddress = "9gN8gmyaDBuWPZLn8zj9uZxnLUj4TE9rtedtLGNjf6cUhTmoTwc";
@@ -290,6 +290,47 @@ describe("Transaction signing", () => {
 
     expect(prover.verify(txBytes, proof1, child1)).to.be.false; // inverted by the mapper
     expect(prover.verify(txBytes, proof1, rootKey)).to.be.true; // inverted by the mapper
+  });
+
+  it("Should leave inputs mapped to null without a proof", () => {
+    const key = ErgoHDKey.fromMnemonicSync(generateMnemonic());
+    const unsignedTx = new TransactionBuilder(height)
+      .from([
+        mockUTxO({ value: 1_000_000_000n, ergoTree: "10010101d17300" /** sigmaProp(true) */ }),
+        mockUTxO({ value: 1_000_000_000n, ergoTree: key.address.ergoTree })
+      ])
+      .to(new OutputBuilder(10_000_000n, externalAddress))
+      .configureSelector((selector) => selector.ensureInclusion("all"))
+      .sendChangeTo(key.address)
+      .payMinFee()
+      .build();
+    unsignedTx.inputs[0].setContextExtension({ 0: "0402" });
+
+    const prover = new Prover();
+    const signedTx = prover.signTransaction(unsignedTx, { 0: null, _: [key] });
+
+    const [input0, input1] = signedTx.inputs;
+    expect(input0.spendingProof).to.be.deep.equal({
+      extension: unsignedTx.inputs[0].extension,
+      proofBytes: ""
+    });
+    expect(prover.verify(unsignedTx, toBytes(input1.spendingProof?.proofBytes), key)).to.be.true;
+
+    // signed transaction must be parseable by sigma-rust and keep the same id
+    expect(Transaction.from_json(JSON.stringify(signedTx)).id().to_str()).to.be.equal(
+      unsignedTx.id
+    );
+
+    // null takes precedence over the automatic lookup
+    const unproven = prover.signTransaction(unsignedTx, { 0: null, 1: null, _: [key] });
+    expect(unproven.inputs[1].spendingProof?.proofBytes).to.be.equal("");
+
+    // missing entries must not be handled as null
+    const error = "Unable to find the corresponding secret for the input 0:";
+    expect(() => prover.signTransaction(unsignedTx, { _: [key] })).to.throw(error);
+    expect(() =>
+      prover.signTransaction(unsignedTx, { 0: undefined, _: [key] } as unknown as KeyMap)
+    ).to.throw(error);
   });
 
   it("Should throw if no corresponding key is found", async () => {

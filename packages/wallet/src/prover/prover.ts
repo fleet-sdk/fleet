@@ -17,8 +17,11 @@ import type { ErgoHDKey } from "../ergoHDKey";
 import { sign, verify } from "./proveDLogProtocol";
 
 export type UnsignedTransaction = EIP12UnsignedTransaction | ErgoUnsignedTransaction;
-/** Index entries assign the DLog secret explicitly after script reduction. Array lookup supports P2PK. */
-export type KeyMap = Record<number, ErgoHDKey> & { _?: ErgoHDKey[] };
+/**
+ * Index entries assign the DLog secret explicitly after script reduction. Array lookup supports P2PK.
+ * Use `null` for inputs that need no proof, they are left with empty `proofBytes`.
+ */
+export type KeyMap = Record<number, ErgoHDKey | null> & { _?: ErgoHDKey[] };
 
 export type Message =
   | SignedTransaction
@@ -119,10 +122,10 @@ function buildKeyMapper(keys: ErgoHDKey[] | KeyMap) {
     for (const key of keyMap) pskMap.set(key.address.ergoTree, key);
   }
 
-  return (input: EIP12UnsignedInput, index: number): ErgoHDKey => {
+  return (input: EIP12UnsignedInput, index: number): ErgoHDKey | null => {
     if (isKeyMap(keys)) {
       const secret = keys[index];
-      if (secret) return secret;
+      if (secret || secret === null) return secret;
     }
 
     const key = pskMap.get(input.ergoTree.toLowerCase());
@@ -148,12 +151,16 @@ export function generateProof(message: Uint8Array, key: ErgoHDKey): Uint8Array {
   }
 }
 
-function proveInput(input: EIP12UnsignedInput, txBytes: Uint8Array, key: ErgoHDKey): SignedInput {
+function proveInput(
+  input: EIP12UnsignedInput,
+  txBytes: Uint8Array,
+  key: ErgoHDKey | null
+): SignedInput {
   return {
     boxId: input.boxId,
     spendingProof: {
       extension: input.extension,
-      proofBytes: hex.encode(generateProof(txBytes, key))
+      proofBytes: key ? hex.encode(generateProof(txBytes, key)) : ""
     }
   };
 }
