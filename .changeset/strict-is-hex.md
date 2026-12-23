@@ -1,5 +1,5 @@
 ---
-"@fleet-sdk/common": patch
+"@fleet-sdk/common": minor
 ---
 
-Make `isHex()` accept only raw hex strings. `0x`-prefixed and whitespace-padded strings now return `false`, matching what `hex.decode()` accepts
+**Behavior change:** `isHex()` now accepts only raw hex strings. `0x`-prefixed and whitespace-padded strings return `false`, matching what `hex.decode()` accepts

@@ -2,4 +2,4 @@
 "@fleet-sdk/core": patch
 ---
 
-Reject non-positive minted token amounts in `OutputBuilder.build`
+Reject non-positive token amounts when minting with `OutputBuilder` and in `TransactionBuilder.burnTokens()`

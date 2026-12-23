@@ -1,5 +1,5 @@
 ---
-"@fleet-sdk/mock-chain": patch
+"@fleet-sdk/mock-chain": minor
 ---
 
-Fix mocked headers being chained in reverse: `mockHeaders()` now returns headers from newest to oldest, with each `parentId` pointing to the header one block below
+**Behavior change:** `mockHeaders()` now returns headers from newest to oldest, with each `parentId` pointing to the header one block below, instead of chaining them in reverse

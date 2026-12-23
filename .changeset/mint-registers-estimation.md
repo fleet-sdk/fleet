@@ -2,4 +2,4 @@
 "@fleet-sdk/core": patch
 ---
 
-Include default EIP-4 registers when estimating the minimum box value of minting outputs
+Fix underestimated minimum box value of token change boxes and of minting outputs with default EIP-4 registers

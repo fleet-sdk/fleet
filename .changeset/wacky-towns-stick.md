@@ -2,4 +2,4 @@
 "@fleet-sdk/crypto": patch
 ---
 
-Bump `@noble/hashes` to `v2`
+Bump `@noble/hashes` and `@scure/base` to `v2`

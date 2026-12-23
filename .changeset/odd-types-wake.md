@@ -2,4 +2,4 @@
 "@fleet-sdk/serializer": minor
 ---
 
-Add type deserialization support for `Option`, `Option[Coll]`, `Any`, `Context`, `String`, `TypeVar`, `Header`, `PreHeader`, `Global`, `Func` and `UnsignedBigInt`, and an optional `firstByte` parameter to `typeSerializer.deserialize`
+Support deserializing `Option`, `Option[Coll]`, `Any`, `Context`, `String`, `TypeVar`, `Header`, `PreHeader`, `Global`, `Func` and `UnsignedBigInt` types, and add an optional `firstByte` parameter to `typeSerializer.deserialize()`
