@@ -7,7 +7,7 @@ import {
   isUndefined,
   some
 } from "@fleet-sdk/common";
-import { ErgoUnsignedTransaction } from "@fleet-sdk/core";
+import type { ErgoUnsignedTransaction } from "@fleet-sdk/core";
 import { type ByteInput, blake2b256, hex, utf8 } from "@fleet-sdk/crypto";
 import { decode, serializeTransaction } from "@fleet-sdk/serializer";
 import pc from "picocolors";
@@ -171,8 +171,9 @@ export class MockChain {
       }
     });
 
+    // `instanceof` fails for transactions created by another loaded copy of the core package
     const txObject =
-      unsignedTransaction instanceof ErgoUnsignedTransaction
+      "toEIP12Object" in unsignedTransaction
         ? unsignedTransaction.toEIP12Object()
         : unsignedTransaction;
 
@@ -199,7 +200,7 @@ export class MockChain {
 
     const { inputs, outputs } = txObject;
     const transactionId =
-      unsignedTransaction instanceof ErgoUnsignedTransaction
+      "toEIP12Object" in unsignedTransaction
         ? unsignedTransaction.id
         : hex.encode(blake2b256(serializeTransaction(txObject).toBytes()));
     // distribute newly created boxes: splicing the transaction's own array
