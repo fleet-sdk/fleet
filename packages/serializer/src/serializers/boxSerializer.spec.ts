@@ -5,7 +5,7 @@ import { mockUTxO } from "packages/mock-chain/src";
 import { describe, expect, it, test } from "vitest";
 import { boxVectors, deserializationTestVectors } from "../_test-vectors/boxVectors";
 import { SigmaByteReader, SigmaByteWriter } from "../coders";
-import { deserializeBox, estimateBoxSize, serializeBox } from "./boxSerializer";
+import { computeBoxId, deserializeBox, estimateBoxSize, serializeBox } from "./boxSerializer";
 
 describe("ErgoBox serialization", () => {
   it.each(boxVectors)("Should serialize [$json.boxId]", (tv) => {
@@ -33,6 +33,11 @@ describe("ErgoBox serialization", () => {
         }
       } as unknown as Box<string>);
     }).toThrow();
+  });
+
+  it.each(boxVectors)("Should compute the box ID [$json.boxId]", ({ json }) => {
+    expect(computeBoxId(json)).toBe(json.boxId);
+    expect(computeBoxId({ ...json, boxId: "" })).toBe(json.boxId);
   });
 
   it("Should estimate the box size in bytes", () => {

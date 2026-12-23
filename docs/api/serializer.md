@@ -233,6 +233,14 @@ function serializeBox(
 
 - **distinctTokenIds**: when serializing inside a transaction, tokens are written as indices into this list.
 
+### computeBoxId()
+
+Computes the ID of a box from its contents, ignoring its `boxId` property.
+
+```ts
+function computeBoxId(box: Box<Amount>): string
+```
+
 ### deserializeBox()
 
 ```ts

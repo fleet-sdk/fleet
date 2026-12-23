@@ -29,6 +29,15 @@ export function serializeBox(
   return writer.writeHex(box.transactionId).writeUInt(box.index);
 }
 
+/**
+ * Computes the ID of a box, which is the Blake2b-256 hash of its serialized bytes.
+ * The `boxId` property of the given box is ignored.
+ * @returns the hex-encoded box ID.
+ */
+export function computeBoxId(box: Box<Amount>): string {
+  return hex.encode(blake2b256(serializeBox(box).toBytes()));
+}
+
 function isBox<T extends Amount>(box: Box<Amount> | BoxCandidate<Amount>): box is Box<T> {
   const castedBox = box as Box<T>;
   return isDefined(castedBox.transactionId) && isDefined(castedBox.index);
