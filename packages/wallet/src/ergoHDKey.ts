@@ -183,7 +183,7 @@ export class ErgoHDKey {
     return this.#root.chainCode !== null;
   }
 
-  isNeutered(): this is NeuteredErgoKey {
+  isNeutered(): boolean {
     return !this.#hasPrivateKey;
   }
 

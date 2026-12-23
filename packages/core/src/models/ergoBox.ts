@@ -111,11 +111,17 @@ export class ErgoBox<R extends NonMandatoryRegisters = NonMandatoryRegisters> {
     return ErgoBox.validate(this);
   }
 
+  /**
+   * Checks if the contents of a box match its `boxId`.
+   *
+   * @returns `false` if they don't match or if the box can't be serialized.
+   */
   static validate(box: Box<Amount> | ErgoBox): boolean {
-    const bytes = serializeBox(box).toBytes();
-    const hash = hex.encode(blake2b256(bytes));
-
-    return box.boxId === hash;
+    try {
+      return box.boxId === hex.encode(blake2b256(serializeBox(box).toBytes()));
+    } catch {
+      return false;
+    }
   }
 }
 

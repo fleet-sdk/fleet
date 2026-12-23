@@ -275,11 +275,24 @@ function serializeTransaction(transaction: UnsignedTransaction | SignedTransacti
 
 ### deserializeTransaction()
 
-Reads a transaction, computing its ID and output box IDs. If any input has a proof, all inputs are returned as signed. Throws if bytes are left over after the transaction.
+Reads a transaction, computing its ID and output box IDs.
 
 ```ts
+function deserializeTransaction(input: ByteInput, options: { signed: true }): SignedTransaction
+function deserializeTransaction(input: ByteInput, options: { signed: false }): UnsignedTransaction
 function deserializeTransaction<T extends UnsignedTransaction | SignedTransaction>(input: ByteInput): T
+function deserializeTransaction(
+  input: ByteInput,
+  options?: DeserializeTransactionOptions
+): UnsignedTransaction | SignedTransaction
 ```
+
+- **options.signed**: `true` returns all inputs as signed, `false` returns them as unsigned and drops any proofs. If omitted, inputs are returned as signed when at least one has a proof. Set it when a signed transaction may only spend contracts, because its bytes can be identical to those of an unsigned one.
+- **Throws** if bytes are left over after the transaction.
+
+| Type | Definition |
+| --- | --- |
+| `DeserializeTransactionOptions` | `{ signed?: boolean }` |
 
 ### readErgoTree()
 

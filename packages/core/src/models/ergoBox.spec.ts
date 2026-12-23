@@ -1,4 +1,5 @@
 import type { Amount, Box, BoxCandidate, NonMandatoryRegisters } from "@fleet-sdk/common";
+import { serializeBox } from "@fleet-sdk/serializer";
 import {
   invalidBoxes,
   manyTokensBoxes,
@@ -76,6 +77,19 @@ describe("Validation", () => {
       expect(ErgoBox.validate(box)).toBeFalsy();
       expect(new ErgoBox<NonMandatoryRegisters>(box).isValid()).toBeFalsy();
     }
+  });
+
+  it.each([
+    ["ergoTree", { ergoTree: "zz" }],
+    ["value", { value: -1n }],
+    ["assets", { assets: [{ tokenId: "zz", amount: 1n }] }],
+    ["registers", { additionalRegisters: { R5: "0402" } }],
+    ["transactionId", { transactionId: undefined as unknown as string }]
+  ])("Should not validate or throw if %s can't be serialized", (_, change) => {
+    const box = { ...regularBoxes[0], ...change } as Box<bigint>;
+
+    expect(() => serializeBox(box)).to.throw();
+    expect(ErgoBox.validate(box)).to.be.false;
   });
 });
 
