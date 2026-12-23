@@ -1,5 +1,11 @@
 # @fleet-sdk/common
 
+## 0.13.0-beta.3
+
+### Patch Changes
+
+- 492e6ab: Preserve register types in `ensureUTxOBigInt()`
+
 ## 0.13.0-beta.1
 
 ### Minor Changes

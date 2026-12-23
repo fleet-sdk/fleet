@@ -1,5 +1,23 @@
 # @fleet-sdk/core
 
+## 0.13.0-beta.3
+
+### Minor Changes
+
+- 492e6ab: **Behavior change:** `TransactionBuilder.build()` now throws `InsufficientBoxValue` if any output, including the fee, holds less than the minimum box value. Use `settings.allowDustOutputs()` to opt out
+- 492e6ab: `OutputBuilder.estimateSize()` and `estimateMinBoxValue()` no longer require a creation height. If it is not set, the largest possible height is assumed
+- 492e6ab: `ErgoUnsignedInput.setContextExtension()` now accepts callbacks, which are resolved during `TransactionBuilder.build()`. Use `(ctx) => SInt(ctx.outputIndex(output))` to reference the final index of an output
+
+### Patch Changes
+
+- 492e6ab: Fix `OutputBuilder.build()` silently dropping tokens with negative amounts; it now throws `InsufficientTokenAmount`
+- Updated dependencies [492e6ab]
+- Updated dependencies [1bec992]
+- Updated dependencies [492e6ab]
+- Updated dependencies [492e6ab]
+  - @fleet-sdk/serializer@0.13.0-beta.3
+  - @fleet-sdk/common@0.13.0-beta.3
+
 ## 0.13.0-beta.2
 
 ### Patch Changes

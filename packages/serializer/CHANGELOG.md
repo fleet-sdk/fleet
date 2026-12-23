@@ -1,5 +1,18 @@
 # @fleet-sdk/serializer
 
+## 0.13.0-beta.3
+
+### Minor Changes
+
+- 492e6ab: **Behavior change:** Reading an integer or a length past the end of the input now throws instead of returning zero. `SConstant.from()` and box and transaction deserialization throw for such truncated data, and `decode()` returns `undefined`
+- 1bec992: Add `computeBoxId()`, which computes the ID of a box from its contents
+- 492e6ab: Add `decodeAs()`, which decodes a constant only if it is of the expected type and infers its data type, as in `decodeAs(register, SColl(SLong))`
+
+### Patch Changes
+
+- Updated dependencies [492e6ab]
+  - @fleet-sdk/common@0.13.0-beta.3
+
 ## 0.13.0-beta.2
 
 ### Minor Changes
