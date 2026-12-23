@@ -1,5 +1,22 @@
 # @fleet-sdk/babel-fees-plugin
 
+## 0.2.0-beta.2
+
+### Patch Changes
+
+- 492e6ab: Fix `BabelSwapPlugin` pointing the contract at the wrong output when another output is inserted before the recreated Babel box
+- Updated dependencies [492e6ab]
+- Updated dependencies [492e6ab]
+- Updated dependencies [492e6ab]
+- Updated dependencies [492e6ab]
+- Updated dependencies [492e6ab]
+- Updated dependencies [1bec992]
+- Updated dependencies [492e6ab]
+- Updated dependencies [492e6ab]
+  - @fleet-sdk/core@0.13.0-beta.3
+  - @fleet-sdk/serializer@0.13.0-beta.3
+  - @fleet-sdk/common@0.13.0-beta.3
+
 ## 0.2.0-beta.1
 
 ### Minor Changes
