@@ -478,10 +478,10 @@ describe("Tuple serialization", () => {
     expect(_128Hex.startsWith("6080")).toBe(true);
     expect(SConstant.from(_128Hex).data).toEqual(Array.from({ length: 128 }, (_, i) => i % 127));
 
-    // Reject generic tuple with declared length < 2 on decode
-    expect(() => SConstant.from("60010402")).to.throw(
-      "Invalid type: tuples must have between 2 and 255 items."
-    );
+    // SigmaState accepts generic tuples with declared length < 2 on decode, but not on encode
+    const _1Item = SConstant.from("60010402");
+    expect(_1Item.type.toString()).toBe("(SInt)");
+    expect(_1Item.data).toEqual([1]);
   });
 
   it("Should deserialize nested collection of non-primitive elements (type code 0x18)", () => {

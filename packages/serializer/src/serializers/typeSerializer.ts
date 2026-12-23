@@ -160,8 +160,8 @@ export const typeSerializer = {
 
     switch (byte) {
       case descriptors.tuple.genericTupleTypeCode: {
+        // SigmaState only enforces the minimum of 2 items when writing
         const len = r.readByte();
-        assert(len >= 2, "Invalid type: tuples must have between 2 and 255 items.");
         const wrapped = new Array<SType>(len);
         for (let i = 0; i < len; i++) {
           wrapped[i] = this.deserialize(r);
