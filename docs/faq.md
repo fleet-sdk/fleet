@@ -1,3 +1,7 @@
+---
+description: "Answers to common questions, and fixes for common build, signing, and contract errors."
+---
+
 # FAQ & Troubleshooting
 
 ## General

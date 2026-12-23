@@ -1,4 +1,5 @@
 ---
+description: "Generate mnemonics, derive keys, and sign transactions and messages without a browser wallet."
 typecheck: cumulative
 ---
 

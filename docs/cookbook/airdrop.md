@@ -1,3 +1,7 @@
+---
+description: "Send tokens to many recipients in as few transactions as possible."
+---
+
 # Pay Many Recipients
 
 **Task:** reward a list of community members with 50 tokens each, in as few transactions as possible.

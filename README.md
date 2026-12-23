@@ -4,6 +4,8 @@ Fleet (Fluent Ergo Toolset) is a comprehensive TypeScript SDK for the Ergo Platf
 
 📖 **Documentation:** [fleet-sdk.github.io/fleet](https://fleet-sdk.github.io/fleet/)
 
+🤖 **For AI assistants:** [llms.txt](https://fleet-sdk.github.io/fleet/llms.txt)
+
 ## Packages
 
 This is a [monorepository](https://monorepo.tools/) which means this contains many sub-packages that composes full Fleet SDK implementation.

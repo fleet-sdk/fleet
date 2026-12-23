@@ -1,3 +1,7 @@
+---
+description: "Send ERG from a web page through the user's browser wallet."
+---
+
 # Send ERG from a Wallet
 
 **Task:** a web page has a form with a recipient address and an amount. When the user submits it, ask their browser wallet to send the payment.

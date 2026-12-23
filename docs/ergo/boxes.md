@@ -1,3 +1,7 @@
+---
+description: "What a box contains: value, tokens, registers, and the script that protects it."
+---
+
 # Boxes, Registers, and Tokens
 
 A **box** is Ergo's unit of state: it holds value, optional tokens and data, and the script that protects it. This page explains what's inside one.

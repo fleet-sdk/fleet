@@ -1,3 +1,7 @@
+---
+description: "Convert between addresses, ErgoTrees, and public keys with `ErgoAddress`, and validate user input."
+---
+
 # Working with Addresses
 
 Users type and paste base58 addresses, but boxes store ErgoTrees and contracts store public keys. This page shows how to move between those representations with `ErgoAddress`, and how to check an address before you send funds to it.

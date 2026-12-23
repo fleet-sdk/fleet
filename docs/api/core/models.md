@@ -1,3 +1,7 @@
+---
+description: "`ErgoAddress`, `ErgoTree`, `ErgoBox`, `ErgoUnsignedInput`, `ErgoUnsignedTransaction`, `ErgoMessage`, and collections."
+---
+
 # Models
 
 `@fleet-sdk/core`

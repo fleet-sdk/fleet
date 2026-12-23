@@ -1,3 +1,7 @@
+---
+description: "Merge many small boxes into one."
+---
+
 # Consolidate Small Boxes
 
 **Task:** a wallet that receives many small payments ends up with hundreds of boxes, which makes every later transaction larger and slower to sign. Merge them into a single box.

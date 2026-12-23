@@ -1,4 +1,5 @@
 ---
+description: "Store typed data on-chain in registers and read it back."
 typecheck: cumulative
 ---
 

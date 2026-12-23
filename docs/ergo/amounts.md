@@ -1,3 +1,7 @@
+---
+description: "Why amounts are integers in the smallest unit, and how to convert to and from decimals for display."
+---
+
 # Amounts and Decimals
 
 Every amount on Ergo, whether ERG in a box or a token balance, is a whole number of the smallest unit. This page explains why, where decimals come from, and where your application should convert between the two.

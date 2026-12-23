@@ -1,3 +1,7 @@
+---
+description: "Test transaction logic and contracts automatically, without touching the blockchain."
+---
+
 # Testing
 
 Transaction code is hard to test by hand: every manual test costs fees, needs funded wallets, and can't easily reproduce a failure. This page shows how to test transaction logic and contracts automatically, without touching the blockchain.

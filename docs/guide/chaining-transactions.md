@@ -1,3 +1,7 @@
+---
+description: "Build dependent transactions together with `chain()`, spending outputs before they are on-chain."
+---
+
 # Chaining Transactions
 
 Sometimes one transaction isn't enough: you need to spend outputs that only exist once another transaction runs. A minted token, for example, can't be split across outputs in the transaction that mints it. This page shows how to build dependent transactions together with `chain()`.

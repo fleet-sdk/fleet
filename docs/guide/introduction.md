@@ -1,3 +1,7 @@
+---
+description: "What Fleet SDK is and isn't, who it is for, which package does what, and where it runs."
+---
+
 # What is Fleet SDK?
 
 Fleet SDK (Fluent Ergo Toolset) is a set of TypeScript packages for writing **off-chain code** for the [Ergo](https://ergoplatform.org/) blockchain: the part of an application that reads blockchain state, builds transactions, asks someone to sign them, and sends them to the network.

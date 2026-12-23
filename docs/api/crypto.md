@@ -1,3 +1,7 @@
+---
+description: "Hash functions, byte coders, and secure random bytes."
+---
+
 # @fleet-sdk/crypto
 
 Hash functions, byte coders, and secure randomness. Guide: [Hashing and Encoding](/guide/crypto)

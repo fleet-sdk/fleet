@@ -1,3 +1,7 @@
+---
+description: "Write a time-locked contract and test it on a mock chain."
+---
+
 # Test a Time-Locked Contract
 
 **Task:** write a contract that holds a gift for a beneficiary until a deadline, and prove with automated tests that the beneficiary can claim it after the deadline, but not before, and that nobody else can claim it at all.

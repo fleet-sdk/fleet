@@ -1,3 +1,7 @@
+---
+description: "Hash bytes, convert between hex, base58, and other encodings, and generate secure random bytes."
+---
+
 # Hashing and Encoding
 
 Ergo identifies boxes and transactions by Blake2b-256 hashes, encodes addresses in base58, and transmits bytes as hex. `@fleet-sdk/crypto` provides these primitives in one small package, built on the audited [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) and [`@scure/base`](https://github.com/paulmillr/scure-base) libraries.

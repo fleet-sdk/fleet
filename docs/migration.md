@@ -1,3 +1,7 @@
+---
+description: "Install and upgrade to 0.13, replacements for deprecated APIs, and notable changes by version."
+---
+
 # Migration & Changelog
 
 Fleet's packages are versioned independently and are still below 1.0. Under [semantic versioning](https://semver.org/) for 0.x releases, a **minor** version bump (0.11 → 0.12) may contain breaking changes, and a patch bump shouldn't. Pin versions with `~` (patch updates only) or exact versions in production, and read the changelog before upgrading a minor version.

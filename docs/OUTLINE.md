@@ -20,6 +20,7 @@ Legend: `[kept]` marks slugs preserved from the previous site at `fleet-sdk.gith
 ### Introduction
 - `/guide/introduction` – What Fleet SDK is and isn't, who it is for, how the packages fit together
 - `/getting-started` [kept] – Install, requirements, first transaction
+- `/guide/ai-assistants` – Giving AI assistants the docs, and the rules they should follow
 
 ### Ergo Essentials
 - `/ergo/` – What Ergo is and the eUTXO model
@@ -126,6 +127,17 @@ Legend: `[kept]` marks slugs preserved from the previous site at `fleet-sdk.gith
 - **Reachability:** every page must be linked from the nav or sidebar in `config.ts` (`[orphan]`).
 - **Next Steps:** guide, Ergo Essentials, cookbook, and best-practices pages end with
   `## Next Steps` (`[next-steps]`).
+
+## Markdown for AI Assistants
+
+`pnpm docs:build` also writes `llms.txt`, `llms-full.txt`, and a `.md` version of every page
+(`docs/.vitepress/scripts/llms.ts`). The build fails if a page can't be converted.
+
+- **Index:** follows the sidebar in `config.ts`. Every page needs a double-quoted `description` in
+  its frontmatter that says what the page is for; agents use it to choose which pages to read.
+- **Rules:** the rules at the top of `llms.txt` are the "Rules for Agents" section of
+  `/guide/ai-assistants`. Edit them there.
+- **Components:** a new diagram component needs a text version in `renderComponent()`.
 
 ## Diagrams
 

@@ -1,3 +1,7 @@
+---
+description: "What a transaction contains, what makes it valid, miner fees, minimum box value, and storage rent."
+---
+
 # Transactions and Fees
 
 A transaction spends boxes and creates new ones. This page covers what a transaction contains, the rules that make it valid, and the costs involved: miner fees, minimum box values, and storage rent.

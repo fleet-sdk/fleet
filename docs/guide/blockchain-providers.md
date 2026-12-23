@@ -1,4 +1,5 @@
 ---
+description: "Query boxes, transactions, and headers, and submit signed transactions, with `ErgoGraphQLProvider`."
 typecheck: cumulative
 ---
 

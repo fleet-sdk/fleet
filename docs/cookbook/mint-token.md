@@ -1,3 +1,7 @@
+---
+description: "Issue a fungible token from a browser wallet and get its token ID."
+---
+
 # Mint a Token
 
 **Task:** let a user issue their own fungible token, such as loyalty points or a community currency, from a browser wallet, and show them the new token's ID.

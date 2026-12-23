@@ -1,3 +1,7 @@
+---
+description: "The wallet standards (EIPs) and the dApp connector that let wallets and dApps work together."
+---
+
 # Wallets and Standards
 
 Ergo applications rarely hold user keys. Instead they ask a wallet to sign. This page introduces the standards that make wallets and dApps interoperable.

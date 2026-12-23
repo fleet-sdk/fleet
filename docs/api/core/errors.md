@@ -1,3 +1,7 @@
+---
+description: "Error classes, constants, re-exports, and deprecated exports."
+---
+
 # Errors and Constants
 
 `@fleet-sdk/core` · Guide: [Handling Errors](/best-practices/error-handling)

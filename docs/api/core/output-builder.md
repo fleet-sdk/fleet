@@ -1,3 +1,7 @@
+---
+description: "`OutputBuilder`, box value helpers, and register types."
+---
+
 # OutputBuilder
 
 `@fleet-sdk/core` · Guides: [Building Transactions](/transaction-building), [Sending and Minting Tokens](/guide/tokens), [Storing Data in Registers](/guide/registers)

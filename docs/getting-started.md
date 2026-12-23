@@ -1,3 +1,7 @@
+---
+description: "Install Fleet, then build a first unsigned transaction from live mainnet data."
+---
+
 # Getting Started
 
 This page takes you from an empty project to a real, unsigned Ergo transaction built from live mainnet data. It takes about five minutes.

@@ -1,3 +1,7 @@
+---
+description: "Index of complete, copyable solutions to common tasks."
+---
+
 # Cookbook
 
 Each recipe solves one real-world task from start to finish, in a single example you can copy. Recipes link to the guide pages that explain the concepts, so they stay short.

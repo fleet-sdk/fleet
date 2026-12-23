@@ -1,3 +1,7 @@
+---
+description: "Build, sign, and submit a payment from a back-end hot wallet."
+---
+
 # Sign on a Server
 
 **Task:** a back-end service pays out rewards automatically from a hot wallet. It loads the wallet's mnemonic from the environment, builds the payment, signs it, and submits it, with no browser involved.

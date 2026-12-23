@@ -1,4 +1,5 @@
 ---
+description: "Execute transactions against contracts in unit tests with `MockChain`."
 typecheck: cumulative
 ---
 

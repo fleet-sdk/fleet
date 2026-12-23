@@ -1,4 +1,5 @@
 ---
+description: "Let users pay network fees with tokens instead of ERG, using Babel boxes."
 typecheck: cumulative
 ---
 

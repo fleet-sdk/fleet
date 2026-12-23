@@ -1,3 +1,7 @@
+---
+description: "The mistakes that cost users funds, and the practice that prevents each one."
+---
+
 # Security
 
 Off-chain code decides what users are asked to sign. Mistakes here don't cause an error message; they cause signed transactions that do something other than what the user intended. This page lists the problems that cost users funds, with the practice that prevents each one.

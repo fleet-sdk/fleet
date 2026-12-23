@@ -1,3 +1,7 @@
+---
+description: "Connect to a browser wallet with EIP-12, read its boxes, and sign and submit transactions."
+---
+
 # Wallet Interaction
 
 In a browser dApp, the user's keys live in their wallet, not in your code. This page shows how to connect to an EIP-12 wallet such as [Nautilus](https://docs.nautiluswallet.com/), get the data a transaction needs, and ask the user to sign it.

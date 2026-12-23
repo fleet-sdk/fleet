@@ -1,3 +1,7 @@
+---
+description: "Choose a miner fee, and calculate minimum box values, including for change boxes."
+---
+
 # Fees and Box Values
 
 Every transaction pays a miner fee, and every box must hold a minimum amount of ERG. Too little of either and the transaction is rejected; too much and users overpay. This page explains how to choose both.

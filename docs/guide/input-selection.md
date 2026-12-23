@@ -1,3 +1,7 @@
+---
+description: "Control which boxes the builder spends, with forced inclusion and custom selection strategies."
+---
+
 # Controlling Input Selection
 
 When you pass boxes to `from()`, the builder doesn't spend all of them. At build time it **selects** only the boxes needed to cover the outputs, the fee, and any burns. This page explains how that selection works and how to change it.

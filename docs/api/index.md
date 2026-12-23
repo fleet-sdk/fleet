@@ -1,3 +1,7 @@
+---
+description: "Index of the API reference by package, and the conventions it uses."
+---
+
 # API Reference
 
 This reference lists every public export of every Fleet SDK package, grouped by package. Entries give the signature, parameters, return value, errors, and an example where one helps, with links to the guide pages that explain when to use them.

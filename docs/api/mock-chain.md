@@ -1,3 +1,7 @@
+---
+description: "`MockChain`, parties, execution, and mocking helpers."
+---
+
 # @fleet-sdk/mock-chain
 
 A simulated blockchain for testing transactions against real contract logic. Guide: [Testing Contracts](/guide/testing-contracts)

@@ -1,3 +1,7 @@
+---
+description: "`BoxSelector` and selection strategies."
+---
+
 # Box Selection
 
 `@fleet-sdk/core` · Guide: [Controlling Input Selection](/guide/input-selection)

@@ -1,3 +1,7 @@
+---
+description: "Sigma types and constants, and box and transaction serialization."
+---
+
 # @fleet-sdk/serializer
 
 Sigma types and constants, and Ergo's binary serialization for boxes and transactions. Guides: [Storing Data in Registers](/guide/registers), [Serializing Sigma Data](/guide/serialization)

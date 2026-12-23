@@ -1,4 +1,5 @@
 ---
+description: "Read the SigmaUSD bank's state, and mint or redeem SigUSD and SigRSV."
 typecheck: cumulative
 ---
 

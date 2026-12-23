@@ -1,3 +1,7 @@
+---
+description: "Send tokens in outputs, and mint new ones with EIP-4 metadata."
+---
+
 # Sending and Minting Tokens
 
 Tokens move between boxes the same way ERG does. This page shows how to put existing tokens into an output and how to create a new token, using a coffee shop's loyalty points as the running example.

@@ -1,3 +1,7 @@
+---
+description: "Mint a picture NFT that references an image and proves its contents with a hash."
+---
+
 # Mint a Picture NFT
 
 **Task:** an artist uploads an image to a web app, which mints an NFT that references the image and proves its contents with a hash.

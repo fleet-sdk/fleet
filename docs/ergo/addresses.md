@@ -1,3 +1,7 @@
+---
+description: "Address types, and how mainnet and testnet addresses differ."
+---
+
 # Addresses and Networks
 
 An Ergo address is a human-friendly encoding of the script that protects a box. This page explains the address types you'll meet and how mainnet and testnet differ.

@@ -1,3 +1,7 @@
+---
+description: "Send tokens from a wallet that has no ERG, paying the fee through a Babel box."
+---
+
 # Pay Fees with Tokens
 
 **Task:** a user holds SigUSD but no ERG and wants to send 10 SigUSD to a friend. Pay the network fee by swapping a little SigUSD through a Babel box.

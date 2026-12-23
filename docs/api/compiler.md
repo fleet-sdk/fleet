@@ -1,3 +1,7 @@
+---
+description: "`compile()` and its options."
+---
+
 # @fleet-sdk/compiler
 
 Compiles ErgoScript to ErgoTree using Sigma.js. Guide: [Compiling Contracts](/guide/compiling-contracts)

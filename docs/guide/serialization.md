@@ -1,3 +1,7 @@
+---
+description: "Encode and decode Sigma constants, boxes, and transactions."
+---
+
 # Serializing Sigma Data
 
 Registers, context extensions, and contract constants all hold **Sigma constants**: values tagged with an ErgoScript type and encoded in Ergo's binary format. [Storing Data in Registers](/guide/registers) covers everyday use. This page explains the type system, how to inspect unknown data, and how to serialize whole boxes and transactions.

@@ -1,3 +1,7 @@
+---
+description: "Package reusable transaction logic as a `TransactionBuilder` plugin."
+---
+
 # Writing Plugins
 
 When several transactions share the same logic, like interacting with a protocol, adding a platform fee, or swapping tokens for ERG, you can package it as a **plugin**. A plugin adds inputs, outputs, and fees to a transaction through a small, controlled interface. Fleet's [Babel Fees](/guide/babel-fees) and [AgeUSD](/guide/ageusd) packages are plugins.

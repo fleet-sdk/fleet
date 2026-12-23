@@ -1,3 +1,7 @@
+---
+description: "Burn tokens on purpose with `burnTokens()`, and how Fleet prevents accidental burning."
+---
+
 # Burning Tokens
 
 Burning a token destroys it permanently. This page explains how burning happens on Ergo, why Fleet blocks it by default, and how to burn tokens on purpose.

@@ -1,3 +1,7 @@
+---
+description: "`TransactionBuilder`, its settings, and plugin types."
+---
+
 # TransactionBuilder
 
 `@fleet-sdk/core` · Guide: [Building Transactions](/transaction-building)

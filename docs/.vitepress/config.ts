@@ -1,6 +1,8 @@
 import { type DefaultTheme, defineConfig } from "vitepress";
+import { generateLlmsFiles, markdownUrl } from "./scripts/llms.ts";
 
 const REPO = "https://github.com/fleet-sdk/fleet";
+const SITE_URL = "https://fleet-sdk.github.io/fleet/";
 
 export default defineConfig({
   lang: "en-US",
@@ -10,8 +12,30 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: ["OUTLINE.md", "MIGRATION_NOTICE.md", "DOCS_TODO.md"],
-  sitemap: { hostname: "https://fleet-sdk.github.io/fleet/" },
+  sitemap: { hostname: SITE_URL },
   head: [["meta", { name: "theme-color", content: "#ff5e18" }]],
+
+  // Point agents that land on an HTML page to its Markdown version.
+  transformHead({ pageData }) {
+    if (pageData.isNotFound || pageData.relativePath === "404.md") return;
+    const href = markdownUrl(pageData.relativePath, SITE_URL);
+    return [["link", { rel: "alternate", type: "text/markdown", href }]];
+  },
+
+  buildEnd({ srcDir, outDir, pages, site }) {
+    generateLlmsFiles({
+      srcDir,
+      outDir,
+      pages,
+      siteUrl: SITE_URL,
+      title: site.title,
+      description: site.description,
+      sidebar: [
+        ...sidebarGuide(),
+        ...sidebarApi().map((section) => ({ ...section, text: `API: ${section.text}` }))
+      ]
+    });
+  },
 
   themeConfig: {
     nav: nav(),
@@ -74,7 +98,8 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
       text: "Introduction",
       items: [
         { text: "What is Fleet SDK?", link: "/guide/introduction" },
-        { text: "Getting Started", link: "/getting-started" }
+        { text: "Getting Started", link: "/getting-started" },
+        { text: "Using AI Assistants", link: "/guide/ai-assistants" }
       ]
     },
     {

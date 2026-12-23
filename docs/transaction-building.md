@@ -1,3 +1,7 @@
+---
+description: "Build a transaction step by step: height, inputs, outputs, change, fee, and converting it for signing."
+---
+
 # Building Transactions
 
 This page walks through building a transaction with `TransactionBuilder` and `OutputBuilder`, one step at a time, using a concrete task: paying a merchant 2.5 ERG from a user's wallet.

@@ -1,3 +1,7 @@
+---
+description: "The errors Fleet throws, how to tell them apart, and what to tell the user."
+---
+
 # Handling Errors
 
 Transactions fail for ordinary reasons: the user doesn't have enough funds, declines to sign, or someone else spends a box first. This page lists the errors Fleet throws, how to tell them apart, and what to tell the user.

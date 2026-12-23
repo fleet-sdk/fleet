@@ -1,4 +1,5 @@
 ---
+description: "Compile ErgoScript with `compile()`, inject constants, and adjust the resulting `ErgoTree`."
 typecheck: cumulative
 ---
 

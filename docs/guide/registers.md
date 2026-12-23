@@ -1,3 +1,7 @@
+---
+description: "Write typed values to registers `R4` to `R9`, and read them back safely."
+---
+
 # Storing Data in Registers
 
 Boxes can carry up to six typed values in registers `R4` to `R9`. Contracts read them to make decisions, and applications use them to store state on-chain. This page shows how to write and read register values with `@fleet-sdk/serializer`.

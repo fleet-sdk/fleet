@@ -1,3 +1,7 @@
+---
+description: "Mnemonics, `ErgoHDKey`, `Prover`, and word lists."
+---
+
 # @fleet-sdk/wallet
 
 Mnemonics, hierarchical deterministic keys, and signing. Guide: [Keys and Signing](/guide/keys-and-signing)

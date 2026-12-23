@@ -1,3 +1,7 @@
+---
+description: "Spend contract boxes, using data inputs and context extensions."
+---
+
 # Spending from Contracts
 
 Spending a box locked by a contract is different from spending a wallet box: the contract decides whether the transaction is valid, so your transaction must have exactly the shape it expects. This page covers the tools for that: forcing inputs, reading data inputs, and passing values through context extensions.

@@ -1,3 +1,7 @@
+---
+description: "Primer on Ergo and the eUTXO model: boxes are spent and created, not accounts updated."
+---
+
 # Ergo and the eUTXO Model
 
 This section is a short primer on the parts of the Ergo blockchain you'll touch when writing off-chain code. Each page summarizes a concept in plain language, links to the [Ergo documentation](https://docs.ergoplatform.com/) for depth, and ends with how the concept maps to Fleet SDK.

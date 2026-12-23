@@ -1,3 +1,7 @@
+---
+description: "Shared types, `Collection`, and utilities for arrays, `bigint`, UTxOs, and assertions."
+---
+
 # @fleet-sdk/common
 
 Shared types, constants, and utilities used by every Fleet package. Most applications get these through `@fleet-sdk/core`; import from `@fleet-sdk/common` for the utilities core doesn't re-export.

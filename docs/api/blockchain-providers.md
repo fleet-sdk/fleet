@@ -1,3 +1,7 @@
+---
+description: "`ErgoGraphQLProvider`, the provider interface, and networking helpers."
+---
+
 # @fleet-sdk/blockchain-providers
 
 Read blockchain data and submit transactions. Guide: [Reading the Blockchain](/guide/blockchain-providers)

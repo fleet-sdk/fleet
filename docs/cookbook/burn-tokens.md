@@ -1,3 +1,7 @@
+---
+description: "Destroy unwanted tokens from a wallet, showing the user exactly what will be burned first."
+---
+
 # Burn Tokens
 
 **Task:** a user wants to permanently destroy spam tokens that were airdropped to their wallet. Show them exactly what will be burned, then do it.

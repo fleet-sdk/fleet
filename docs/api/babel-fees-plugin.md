@@ -1,3 +1,7 @@
+---
+description: "`BabelSwapPlugin` and Babel contract utilities."
+---
+
 # @fleet-sdk/babel-fees-plugin
 
 Pay transaction fees with tokens through Babel boxes. Guide: [Babel Fees](/guide/babel-fees)

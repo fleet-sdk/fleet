@@ -1,3 +1,7 @@
+---
+description: "How ErgoScript contracts are written, what they can see, and how they are satisfied."
+---
+
 # Contracts and ErgoScript
 
 Every box on Ergo is protected by a script. This page explains how those scripts are written, what they can see, and how they're satisfied.
