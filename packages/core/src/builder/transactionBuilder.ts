@@ -33,7 +33,6 @@ import {
 import { NonStandardizedMinting } from "../errors/nonStandardizedMinting";
 import { ErgoAddress, InputsCollection, OutputsCollection, TokensCollection } from "../models";
 import { ErgoUnsignedTransaction } from "../models/ergoUnsignedTransaction";
-import { setDefaultMintingRegisters } from "./mintingRegisters";
 import {
   type BoxValueEstimationCallback,
   OutputBuilder,
@@ -274,12 +273,7 @@ export class TransactionBuilder {
 
     const outputs = new OutputsCollection(
       this.outputs.toArray().map((output) => {
-        const prepared = output.clone();
-        prepared.setCreationHeight(this.#creationHeight, { replace: false });
-
-        setDefaultMintingRegisters(prepared);
-
-        return prepared;
+        return output.clone().setCreationHeight(this.#creationHeight, { replace: false });
       })
     );
 

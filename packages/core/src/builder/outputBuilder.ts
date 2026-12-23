@@ -15,15 +15,16 @@ import {
   areRegistersDenselyPacked,
   ensureBigInt,
   isDefined,
+  isEmpty,
   isHex,
   isUndefined
 } from "@fleet-sdk/common";
-import { type SConstant, estimateBoxSize } from "@fleet-sdk/serializer";
+import { utf8 } from "@fleet-sdk/crypto";
+import { SByte, SColl, type SConstant, estimateBoxSize } from "@fleet-sdk/serializer";
 import { InvalidRegistersPacking, UndefinedCreationHeight } from "../errors";
 import { ErgoAddress, type ErgoBox, ErgoTree, type ErgoUnsignedInput } from "../models";
 import { type TokenAddOptions, TokensCollection } from "../models/collections/tokensCollection";
 import { ErgoBoxCandidate } from "../models/ergoBoxCandidate";
-import { setDefaultMintingRegisters } from "./mintingRegisters";
 
 export const BOX_VALUE_PER_BYTE = BigInt(360);
 export const SAFE_MIN_BOX_VALUE = BigInt(1000000);
@@ -208,7 +209,7 @@ export class OutputBuilder {
 
     const tokens = this.assets.toArray(transactionInputs?.[0]?.boxId).filter((x) => x.amount > _0n);
 
-    setDefaultMintingRegisters(this);
+    this.#registers = this.#resolveRegisters();
 
     if (isUndefined(this.creationHeight)) throw new UndefinedCreationHeight();
 
@@ -234,10 +235,25 @@ export class OutputBuilder {
       ergoTree: this.ergoTree,
       creationHeight: this.creationHeight,
       assets: this.#tokens.toArray(DUMB_TOKEN_ID),
-      additionalRegisters: this.additionalRegisters
+      additionalRegisters: this.#resolveRegisters()
     };
 
     return estimateBoxSize(plainBoxObject);
+  }
+
+  /**
+   * Returns the registers the box will be built with: the ones explicitly set or, if there
+   * are none and a token is being minted, the EIP-4 token metadata.
+   */
+  #resolveRegisters(): NonMandatoryRegisters {
+    const minting = this.minting;
+    if (!minting || !isEmpty(this.#registers)) return this.#registers;
+
+    return {
+      R4: SColl(SByte, utf8.decode(minting.name || "")).toHex(),
+      R5: SColl(SByte, utf8.decode(minting.description || "")).toHex(),
+      R6: SColl(SByte, utf8.decode(minting.decimals?.toString() || "0")).toHex()
+    };
   }
 }
 
