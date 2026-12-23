@@ -10,3 +10,13 @@ it("refines private material independently of extended key material", () => {
     if (key.isExtended()) expectTypeOf(key.chainCode).toEqualTypeOf<Uint8Array>();
   }
 });
+
+it("keeps the key type on both branches of isNeutered()", () => {
+  if (key.isNeutered()) {
+    expectTypeOf(key).toEqualTypeOf<ErgoHDKey>();
+    return;
+  }
+
+  expectTypeOf(key).toEqualTypeOf<ErgoHDKey>();
+  expectTypeOf(key.publicKey).toEqualTypeOf<Uint8Array>();
+});
