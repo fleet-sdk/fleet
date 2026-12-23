@@ -173,6 +173,26 @@ export class SigmaByteWriter {
     return this;
   }
 
+  /**
+   * Writes an array prefixed by its length as a single unsigned byte, unlike
+   * {@link writeArray}, which uses a VLQ-encoded length.
+   */
+  writeU8PrefixedArray<T>(
+    items: T[],
+    serializer: (writer: SigmaByteWriter, item: T) => void
+  ): SigmaByteWriter {
+    if (items.length > 255) {
+      throw new RangeError(`Array length ${items.length} exceeds maximum 255.`);
+    }
+
+    this.write(items.length);
+    for (const item of items) {
+      serializer(this, item);
+    }
+
+    return this;
+  }
+
   encode<T>(coder: Coder<Uint8Array, T>): T {
     return coder.encode(this.toBytes());
   }

@@ -37,6 +37,21 @@ export class SigmaByteReader {
     return items;
   }
 
+  /**
+   * Reads an array prefixed by its length as a single unsigned byte, unlike
+   * {@link readArray}, which expects a VLQ-encoded length.
+   */
+  readU8PrefixedArray<T>(readFn: (reader: SigmaByteReader, index: number) => T): Array<T> {
+    const length = this.readByte();
+    const items = new Array<T>(length);
+
+    for (let i = 0; i < length; i++) {
+      items[i] = readFn(this, i);
+    }
+
+    return items;
+  }
+
   readBool(): boolean {
     // Reference (sigmastate CoreDataSerializer): a boolean is `getUByte() != 0`,
     // so any non-zero byte is true — not just the canonical 0x01.

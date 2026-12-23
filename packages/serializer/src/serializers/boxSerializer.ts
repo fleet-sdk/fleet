@@ -39,19 +39,14 @@ function writeTokens(
   tokens: TokenAmount<Amount>[],
   tokenIds?: string[]
 ): void {
-  if (tokens.length > 255) {
-    throw new Error(`Box token count ${tokens.length} exceeds maximum 255.`);
-  }
-
-  writer.write(tokens.length);
   if (tokenIds) {
-    for (const token of tokens) {
-      writer.writeUInt(tokenIds.indexOf(token.tokenId)).writeBigUInt(ensureBigInt(token.amount));
-    }
+    writer.writeU8PrefixedArray(tokens, (w, token) =>
+      w.writeUInt(tokenIds.indexOf(token.tokenId)).writeBigUInt(ensureBigInt(token.amount))
+    );
   } else {
-    for (const token of tokens) {
-      writer.writeHex(token.tokenId).writeBigUInt(ensureBigInt(token.amount));
-    }
+    writer.writeU8PrefixedArray(tokens, (w, token) =>
+      w.writeHex(token.tokenId).writeBigUInt(ensureBigInt(token.amount))
+    );
   }
 }
 
@@ -92,12 +87,7 @@ function extractPackedRegisters(registers: NonMandatoryRegisters): string[] {
 }
 
 function writeRegisters(writer: SigmaByteWriter, registers: NonMandatoryRegisters): void {
-  const values = extractPackedRegisters(registers);
-
-  writer.write(values.length);
-  for (const value of values) {
-    writer.writeHex(value);
-  }
+  writer.writeU8PrefixedArray(extractPackedRegisters(registers), (w, value) => w.writeHex(value));
 }
 
 /**
@@ -171,10 +161,9 @@ export function deserializeEmbeddedBox(
   const assets = readTokens(reader, distinctTokenIds);
 
   // TokenIDs need to be written in the full box writer (token count is UByte)
-  boxIdWriter.write(assets.length);
-  for (const asset of assets) {
-    boxIdWriter.writeHex(asset.tokenId).writeBigUInt(asset.amount);
-  }
+  boxIdWriter.writeU8PrefixedArray(assets, (w, asset) =>
+    w.writeHex(asset.tokenId).writeBigUInt(asset.amount)
+  );
 
   begin = reader.cursor; // save the current cursor position again to track the registers bytes
   const additionalRegisters = readRegisters(reader);
@@ -218,17 +207,10 @@ export function deserializeBox(
 }
 
 function readTokens(reader: SigmaByteReader, tokenIds?: string[]): TokenAmount<bigint>[] {
-  const count = reader.readByte();
-  const tokens: TokenAmount<bigint>[] = new Array(count);
-
-  for (let i = 0; i < count; i++) {
-    tokens[i] = {
-      tokenId: tokenIds ? tokenIds[reader.readUInt()] : hex.encode(reader.readBytes(32)),
-      amount: reader.readBigUInt()
-    };
-  }
-
-  return tokens;
+  return reader.readU8PrefixedArray((r) => ({
+    tokenId: tokenIds ? tokenIds[r.readUInt()] : hex.encode(r.readBytes(32)),
+    amount: r.readBigUInt()
+  }));
 }
 
 function readRegisters(reader: SigmaByteReader): NonMandatoryRegisters {

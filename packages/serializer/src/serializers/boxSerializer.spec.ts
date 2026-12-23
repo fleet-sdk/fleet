@@ -211,6 +211,9 @@ describe("ErgoBox: Coll item-type parse-time rejection", () => {
       additionalRegisters: {}
     };
     const serialized = serializeBox(box, new SigmaByteWriter(8192)).toBytes();
+    // value (3 bytes) + ergoTree (36 bytes) + creationHeight (1 byte) precede the token count,
+    // which must be followed immediately by the first token id
+    expect(hex.encode(serialized.subarray(40, 73))).toBe(`80${assets[0].tokenId}`);
     expect(estimateBoxSize(box)).toBe(serialized.length);
     const deserialized = deserializeBox(serialized);
     expect(deserialized.assets).toHaveLength(128);
@@ -233,7 +236,7 @@ describe("ErgoBox: Coll item-type parse-time rejection", () => {
       additionalRegisters: {}
     };
     expect(() => serializeBox(box, new SigmaByteWriter(16384))).toThrow(
-      "Box token count 256 exceeds maximum 255."
+      "Array length 256 exceeds maximum 255."
     );
   });
 

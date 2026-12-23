@@ -89,10 +89,7 @@ function writeExtension(
     throw new Error(`Context extension entry count ${values.length} exceeds maximum 127.`);
   }
 
-  writer.write(values.length);
-  for (const [id, value] of values) {
-    writer.write(id).writeHex(value);
-  }
+  writer.writeU8PrefixedArray(values, (w, [id, value]) => w.write(id).writeHex(value));
 }
 
 function getDistinctTokenIds(outputs: readonly BoxCandidate<Amount>[]) {
