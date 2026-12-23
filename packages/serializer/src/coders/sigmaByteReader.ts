@@ -1,7 +1,7 @@
 import { startsWith } from "@fleet-sdk/common";
 import { type ByteInput, ensureBytes, hex } from "@fleet-sdk/crypto";
 import { hexToBigInt } from "./bigint";
-import { MAX_I8, MAX_U8 } from "./numRanges";
+import { MAX_I8, MAX_I256, MAX_U8, MIN_I256 } from "./numRanges";
 import { readBigVLQ, readVLQ } from "./vlq";
 import { zigZag32, zigZag64 } from "./zigZag";
 
@@ -38,10 +38,18 @@ export class SigmaByteReader {
   }
 
   readBool(): boolean {
-    return this.readByte() === 0x01;
+    // Reference (sigmastate CoreDataSerializer): a boolean is `getUByte() != 0`,
+    // so any non-zero byte is true — not just the canonical 0x01.
+    return this.readByte() !== 0;
   }
 
   readBits(length: number): ArrayLike<boolean> {
+    if (length < 0 || this.#cursor + Math.ceil(length / 8) > this.#bytes.length) {
+      throw new RangeError(
+        `Reading ${length} bits at position ${this.#cursor} exceeds the input length of ${this.#bytes.length} bytes`
+      );
+    }
+
     const bits = new Array<boolean>(length);
     let bitOffset = 0;
 
@@ -61,10 +69,22 @@ export class SigmaByteReader {
   }
 
   readByte(): number {
+    if (this.#cursor >= this.#bytes.length) {
+      throw new RangeError(
+        `Reading a byte at position ${this.#cursor} exceeds the input length of ${this.#bytes.length} bytes`
+      );
+    }
+
     return this.#bytes[this.#cursor++];
   }
 
   readBytes(length: number): Uint8Array {
+    if (length < 0 || this.#cursor + length > this.#bytes.length) {
+      throw new RangeError(
+        `Reading ${length} bytes at position ${this.#cursor} exceeds the input length of ${this.#bytes.length} bytes`
+      );
+    }
+
     return this.#bytes.subarray(this.#cursor, (this.#cursor += length));
   }
 
@@ -95,7 +115,13 @@ export class SigmaByteReader {
 
   readI256(): bigint {
     const len = readVLQ(this);
-    return hexToBigInt(hex.encode(this.readBytes(len)));
+    const value = hexToBigInt(hex.encode(this.readBytes(len)));
+
+    if (value < MIN_I256 || value > MAX_I256) {
+      throw new RangeError(`Value ${value} is out of range for a 256-bit integer`);
+    }
+
+    return value;
   }
 
   readRemainingBytes(): Uint8Array {
