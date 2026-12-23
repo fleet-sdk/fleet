@@ -1,5 +1,66 @@
 # @fleet-sdk/compiler
 
+## 0.13.0-beta.0
+
+### Minor Changes
+
+- c165482: Accept `Network` enum values in `compile()`. Unknown networks now throw instead of falling back to testnet
+- c165482: Support ErgoTree v2 and v3 in `compile()`. Versions other than integers from `0` to `3` are now rejected
+- 85386ae: **Behavior change:** require Node.js 22 or later
+- d9da181: Bump `sigmastate-js` to `0.6.3`
+
+### Patch Changes
+
+- 8987a14: Improve build outputs
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [c165482]
+- Updated dependencies [acb4e76]
+- Updated dependencies [fb4acae]
+- Updated dependencies [129c247]
+- Updated dependencies [c165482]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [fb4acae]
+- Updated dependencies [af58b9b]
+- Updated dependencies [85386ae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [5eb5554]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [db334b0]
+- Updated dependencies [470b8e9]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [129c247]
+- Updated dependencies [9f5f342]
+- Updated dependencies [c165482]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [ae07531]
+- Updated dependencies [6f02602]
+- Updated dependencies [c4fdc69]
+- Updated dependencies [67b70cc]
+- Updated dependencies [c85087f]
+- Updated dependencies [0410725]
+- Updated dependencies [962f445]
+- Updated dependencies [3e82da2]
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [e466ffd]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [482fe12]
+- Updated dependencies [8987a14]
+- Updated dependencies [e466ffd]
+  - @fleet-sdk/serializer@0.13.0-beta.0
+  - @fleet-sdk/core@0.13.0-beta.0
+  - @fleet-sdk/common@0.13.0-beta.0
+  - @fleet-sdk/crypto@0.13.0-beta.0
+
 ## 0.12.0
 
 ### Patch Changes

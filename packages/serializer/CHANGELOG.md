@@ -1,5 +1,44 @@
 # @fleet-sdk/serializer
 
+## 0.13.0-beta.0
+
+### Minor Changes
+
+- af58b9b: Support deserializing ErgoTrees without the size flag
+- 85386ae: **Behavior change:** require Node.js 22 or later
+- db334b0: Support deserializing `Option`, `Option[Coll]`, `Any`, `Context`, `String`, `TypeVar`, `Header`, `PreHeader`, `Global`, `Func` and `UnsignedBigInt` types, and add an optional `firstByte` parameter to `typeSerializer.deserialize()`
+
+### Patch Changes
+
+- 129c247: Reject additional registers with gaps or unexpected keys when serializing or estimating the size of a box
+- 129c247: Encode and decode box token and register counts, tuple lengths, and context extension counts and variable IDs as single bytes, matching SigmaState. Out-of-range values are now rejected
+- c165482: Fix constant buffer size estimation for collections of non-embeddable types and nested structures larger than 4096 bytes
+- c165482: Fix `SColl(SByte, "")` returning a type constructor instead of an empty constant
+- 129c247: Deserialize all transaction inputs as signed when at least one of them has a proof
+- 129c247: Fix deserialization of nested collections of non-primitive elements encoded with the `0x18` type code
+- 9f5f342: Reject `Coll` values whose element type can't be resolved at parse time, matching SigmaState 6.0.7
+- c165482: Fix `SSigmaProp` serialization from parsed data, and deserialize non-`ProveDlog` propositions as raw serialized bytes
+- 6f02602: Reject out-of-range values instead of silently wrapping them: `SByte` on serialization, `SBigInt` on deserialization, and unsigned 32-bit and 64-bit VLQ integers on both
+- c4fdc69: Fix `SigmaByteReader.readBool()` reading non-zero bytes other than `0x01` as `false`
+- 962f445: Throw on out-of-bounds reads in `SigmaByteReader` and on writes exceeding the `SigmaByteWriter` capacity, instead of silently truncating data
+- 3e82da2: Fix VLQ encoding and decoding of unsigned 32-bit integers at and above 2^31, which were silently corrupted
+- 129c247: Fix transaction ID computation when deserializing transactions with non-ascending or repeated context extension keys
+- 129c247: Reject unexpected trailing bytes when deserializing transactions
+- 8987a14: Improve build outputs
+- Updated dependencies [fb4acae]
+- Updated dependencies [85386ae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [ae07531]
+- Updated dependencies [67b70cc]
+- Updated dependencies [c85087f]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [482fe12]
+- Updated dependencies [8987a14]
+  - @fleet-sdk/common@0.13.0-beta.0
+  - @fleet-sdk/crypto@0.13.0-beta.0
+
 ## 0.11.0
 
 ### Minor Changes

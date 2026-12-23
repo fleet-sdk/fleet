@@ -1,5 +1,43 @@
 # @fleet-sdk/blockchain-providers
 
+## 0.13.0-beta.0
+
+### Minor Changes
+
+- 85386ae: **Behavior change:** require Node.js 22 or later
+
+### Patch Changes
+
+- 8987a14: Improve build outputs
+- Updated dependencies [acb4e76]
+- Updated dependencies [fb4acae]
+- Updated dependencies [129c247]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [fb4acae]
+- Updated dependencies [85386ae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [5eb5554]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [470b8e9]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [129c247]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [ae07531]
+- Updated dependencies [67b70cc]
+- Updated dependencies [0410725]
+- Updated dependencies [e466ffd]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [8987a14]
+- Updated dependencies [e466ffd]
+  - @fleet-sdk/core@0.13.0-beta.0
+  - @fleet-sdk/common@0.13.0-beta.0
+
 ## 0.12.0
 
 ### Patch Changes

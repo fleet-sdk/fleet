@@ -1,5 +1,27 @@
 # @fleet-sdk/crypto
 
+## 0.13.0-beta.0
+
+### Minor Changes
+
+- 85386ae: **Behavior change:** require Node.js 22 or later
+
+### Patch Changes
+
+- c85087f: Fix `blake2b()` mutating the caller's options object
+- 482fe12: Bump `@noble/hashes` and `@scure/base` to `v2`
+- 8987a14: Improve build outputs
+- Updated dependencies [fb4acae]
+- Updated dependencies [85386ae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [ae07531]
+- Updated dependencies [67b70cc]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [8987a14]
+  - @fleet-sdk/common@0.13.0-beta.0
+
 ## 0.11.0
 
 ### Patch Changes
