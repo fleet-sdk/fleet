@@ -164,6 +164,45 @@ describe("Primitive types serialization and parsing", () => {
     expect(SConstant.from(tupleHex).toHex()).to.be.equal(tupleHex);
   });
 
+  const ge = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+  it.each([
+    { name: "ProveDlog", prop: `cd${ge}` },
+    { name: "ProveDlog(infinity)", prop: `cd${"00".repeat(33)}` },
+    { name: "ProveDHTuple", prop: `ce${ge.repeat(4)}` },
+    { name: "CAND", prop: `9602cd${ge}ce${ge.repeat(4)}` },
+    { name: "COR", prop: `9702cd${ge}d3` },
+    { name: "CTHRESHOLD", prop: `980203cd${ge}cd${ge}d2` },
+    { name: "33-byte CAND", prop: `961f${"d3".repeat(31)}` },
+    { name: "TrivialProp.False", prop: "d2" },
+    { name: "TrivialProp.True", prop: "d3" }
+  ])("Should re-serialize SSigmaProp from parsed data: $name", ({ prop }) => {
+    // rebuild from data to bypass the bytes cached by SConstant.from
+    const reserialize = (hex: string) => {
+      const parsed = SConstant.from(hex);
+      return new SConstant(parsed.type, parsed.data).toHex();
+    };
+
+    const single = `08${prop}`;
+    expect(reserialize(single)).to.be.equal(single);
+
+    const coll = `1402${prop}${prop}`;
+    expect(reserialize(coll)).to.be.equal(coll);
+
+    const tuple = `400802${prop}`; // (SInt, SSigmaProp)
+    expect(reserialize(tuple)).to.be.equal(tuple);
+  });
+
+  it.each([
+    { name: "empty", bytes: [] },
+    { name: "unknown opcode", bytes: [0xff] },
+    { name: "short group element", bytes: [0x02, 0x79] },
+    { name: "invalid group element prefix", bytes: [0x01, ...new Array(32).fill(0)] }
+  ])("Should not serialize SSigmaProp from unrecognized bytes: $name", ({ bytes }) => {
+    expect(() => new SConstant(SSigmaProp(), Uint8Array.from(bytes)).toHex()).to.throw(
+      "Serialization error: SigmaProp operation not implemented."
+    );
+  });
+
   it("Should coerce alternative input types", () => {
     const expectedBytes = Uint8Array.from([0xde, 0xad, 0xbe, 0xef]);
 

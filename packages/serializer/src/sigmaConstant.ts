@@ -116,7 +116,8 @@ function estimateDataSize(type: SType, data: unknown): number {
     case descriptors.groupElement.code:
       return 33;
     case descriptors.sigmaProp.code:
-      return 35; // only prove DLog is implemented, so it's safe to assume 35 bytes
+      // raw propositions have variable length, otherwise it's a ProveDlog
+      return data instanceof Uint8Array ? 1 + data.length : 35;
     case descriptors.unit.code:
       return 0;
     case descriptors.avlTree.code:
