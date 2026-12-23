@@ -120,16 +120,27 @@ When `SColl` and `SPair` receive constructors instead of values (`SColl(SByte)`,
 
 ## Reading a Register Value
 
-To read a register from a box, decode its hex string with `decode()`. It returns an `SConstant` with the value's `type` and `data`, or `undefined` if the register is empty or isn't a valid constant:
+To read a register from a box, pass its hex string and the type you expect to `decodeAs()`. It returns an `SConstant` with the value's `type` and `data`, or `undefined` if the register is empty, isn't a valid constant, or holds another type:
 
 ```ts
-import { decode } from "@fleet-sdk/serializer";
+import { decodeAs } from "@fleet-sdk/serializer";
 
 const [box] = inputs;
-const price = decode<bigint>(box.additionalRegisters.R5);
+const price = decodeAs(box.additionalRegisters.R5, SLong);
 
-if (price && price.type.toString() === "SLong") {
-  console.log(`Price: ${price.data} nanoERG`);
+if (price) {
+  console.log(`Price: ${price.data} nanoERG`); // data is a bigint
+}
+```
+
+Describe nested types the same way you do when writing them. This reads the price list from [Combining Values](#combining-values):
+
+```ts
+const [box] = inputs;
+const prices = decodeAs(box.additionalRegisters.R4, SColl(SPair(SColl(SByte), SLong)));
+
+for (const [name, amount] of prices?.data ?? []) {
+  console.log(`${utf8.encode(name)}: ${amount} nanoERG`);
 }
 ```
 
@@ -144,13 +155,15 @@ Decoded values use these JavaScript types:
 | `Coll[T]` | array of `T` |
 | `(A, B)` | `[A, B]` |
 
-The type parameter (`decode<bigint>`) only tells TypeScript what you expect; it doesn't check anything at runtime. Check `type` when the data comes from boxes you didn't create. To inspect only the type without decoding the value, use `stypeof()`.
+The whole type must match, and nothing is converted: an `Int` register read as `SLong` gives `undefined`. `decodeAs()` checks the type only, not the contents. If you expect a 32-byte token ID, for example, check the length of the `Uint8Array` yourself.
+
+When you don't know the type in advance, use `decode()`, which accepts any constant, or `stypeof()`, which reads the type without decoding the value. See [Inspecting Unknown Data](/guide/serialization#inspecting-unknown-data).
 
 Decoded text needs the reverse conversion:
 
 <!-- no-typecheck -->
 ```ts
-const memoConstant = decode<Uint8Array>(box.additionalRegisters.R4);
+const memoConstant = decodeAs(box.additionalRegisters.R4, SColl(SByte));
 const memoText = memoConstant ? utf8.encode(memoConstant.data) : undefined;
 ```
 

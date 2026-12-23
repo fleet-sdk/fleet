@@ -122,15 +122,15 @@ Replace `undecimalize()` first. It strips characters it doesn't understand inste
 
 ### Decoding with `parse()` and `SParse()`
 
-`parse()` from `@fleet-sdk/serializer` and `SParse()` from `@fleet-sdk/core` return only the data and throw (or silently return `undefined` in `"safe"` mode) on invalid input. `decode()` returns the full constant, including its type, or `undefined`:
+`parse()` from `@fleet-sdk/serializer` and `SParse()` from `@fleet-sdk/core` return only the data and throw (or silently return `undefined` in `"safe"` mode) on invalid input. `decodeAs()` checks the type and returns the full constant, or `undefined`. If you don't know the type in advance, use `decode()`:
 
 <!-- no-typecheck -->
 ```ts
 import { parse } from "@fleet-sdk/serializer"; // [!code --]
-import { decode } from "@fleet-sdk/serializer"; // [!code ++]
+import { SLong, decodeAs } from "@fleet-sdk/serializer"; // [!code ++]
 
 const price = parse<bigint>(register); // [!code --]
-const price = decode<bigint>(register)?.data; // [!code ++]
+const price = decodeAs(register, SLong)?.data; // [!code ++]
 ```
 
 Since serializer 0.7.0, `decode()` returns an `SConstant` rather than the data itself. If you upgraded from an earlier version, add `.data`.
@@ -168,7 +168,7 @@ Highlights that change how you write code. See the changelogs for everything els
 | core 0.13.0 (beta) | `OutputBuilder.clone()`, `setValuePerByte()`, `allowDustOutputs()`, and [callbacks](/guide/contract-interaction#pointing-at-an-output) in `setContextExtension()` |
 | wallet 0.13.0 (beta) | `Prover.signInput()`, and `null` entries in a `KeyMap` for inputs without a proof |
 | compiler 0.13.0 (beta) | ErgoTree versions 2 and 3, and `Network` values for the `network` option |
-| serializer 0.13.0 (beta) | Boxes with ErgoTrees that don't declare their size, `readErgoTree()`, and more type classes |
+| serializer 0.13.0 (beta) | Boxes with ErgoTrees that don't declare their size, `readErgoTree()`, `decodeAs()`, and more type classes |
 | core 0.12.0 | `ErgoTree.from()` loads `ergoc` JSON output, and `replaceConstant()` accepts constant names |
 | core 0.10.0 | Tokens with an amount of zero are dropped when an output is built |
 | core 0.9.0 | `ErgoTree` gained `template`, `constants`, and `replaceConstant()` |

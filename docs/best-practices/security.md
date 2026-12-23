@@ -17,7 +17,7 @@ Off-chain code decides what users are asked to sign. Mistakes here don't cause a
 Anyone can create a box at any address, with any tokens and registers. A box that "looks like" an oracle, a Babel box, or a guestbook entry may have been crafted to mislead your application.
 
 - Identify protocol boxes by a unique **NFT** they hold, as with the SigmaUSD bank and oracle, not by address or register contents alone.
-- Check register **types** after decoding, not just presence. `decode()` tells you the type; see [Reading a Register Value](/guide/registers#reading-a-register-value).
+- Check register **types**, not just presence. `decodeAs()` returns `undefined` for any type but the one you expect. It doesn't check the contents, such as the length of a collection; see [Reading a Register Value](/guide/registers#reading-a-register-value).
 - Use the protocol's own validators where they exist, such as `isValidBabelBox()`.
 - To check that a box's data matches its ID, use `ErgoBox.validate(box)`, which recomputes the ID from the contents.
 

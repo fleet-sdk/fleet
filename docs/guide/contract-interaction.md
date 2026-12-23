@@ -28,12 +28,12 @@ Contract boxes come from a [blockchain provider](/guide/blockchain-providers) ra
 
 ```ts
 import { ErgoAddress, OutputBuilder, TransactionBuilder } from "@fleet-sdk/core";
-import { decode } from "@fleet-sdk/serializer";
+import { SByte, SColl, SLong, decodeAs } from "@fleet-sdk/serializer";
 
 const [fundraiser, ...walletBoxes] = inputs;
-const goal = decode<bigint>(fundraiser.additionalRegisters.R4)?.data ?? 0n;
-const beneficiary = decode<Uint8Array>(fundraiser.additionalRegisters.R5)?.data;
-if (!beneficiary) throw new Error("Not a fundraiser box");
+const goal = decodeAs(fundraiser.additionalRegisters.R4, SLong)?.data;
+const beneficiary = decodeAs(fundraiser.additionalRegisters.R5, SColl(SByte))?.data;
+if (goal === undefined || !beneficiary) throw new Error("Not a fundraiser box");
 
 const transaction = new TransactionBuilder(height)
   .from(fundraiser, { ensureInclusion: true })

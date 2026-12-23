@@ -118,6 +118,24 @@ export function isTuple(type: SType): type is STupleType {
   );
 }
 
+/**
+ * Checks if two types are the same, including nested ones. Rendered names of nested types
+ * can't be compared instead, because type variables carry arbitrary names.
+ */
+export function isSameType(a: SType, b: SType): boolean {
+  if (a.code !== b.code) return false;
+  if (isColl(a) && isColl(b)) return isSameType(a.elementsType, b.elementsType);
+  if (isTuple(a) && isTuple(b)) {
+    const items = b.elementsType;
+    return (
+      a.elementsType.length === items.length &&
+      a.elementsType.every((item, i) => isSameType(item, items[i]))
+    );
+  }
+
+  return a.toString() === b.toString();
+}
+
 export function getPrimitiveType(typeCode: number) {
   switch (typeCode) {
     case descriptors.bool.code:

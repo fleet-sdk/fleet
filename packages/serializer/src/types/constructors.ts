@@ -19,7 +19,24 @@ import {
 export type BigIntInput = string | bigint;
 export type ByteInput = Uint8Array | string;
 
-export type SConstructor<T = unknown, S extends SType = SType | SCollType<SType>> = (arg?: T) => S;
+// Type-only key, never present at runtime.
+declare const decoded: unique symbol;
+
+/**
+ * A type constructor, such as `SInt` or `SColl(SByte)`.
+ *
+ * @template T - The input accepted by the constructor.
+ * @template S - The type returned by the constructor. For collections, it's the element type.
+ * @template C - The constant that decoding a value of this type returns.
+ */
+export type SConstructor<
+  T = unknown,
+  S extends SType = SType | SCollType<SType>,
+  C extends SConstant = SConstant
+> = {
+  (arg?: T): S;
+  readonly [decoded]?: C;
+};
 
 // oxlint-disable-next-line typescript/no-explicit-any
 type Any = any;
@@ -28,9 +45,10 @@ type Any = any;
 type Constructable<T = Any> = { new (...args: Any): T };
 type GenericProxyArgs<R> = R extends (...args: Any) => unknown ? Parameters<R> : [];
 
-type SProxy<T extends SType, I, O = I> = {
+type SProxy<T extends SType, I, O = I, D = O> = {
   (value: I): SConstant<O, T>;
   (value?: I): T;
+  readonly [decoded]?: SConstant<D, T>;
 };
 
 /**
@@ -49,11 +67,11 @@ type SProxy<T extends SType, I, O = I> = {
  * @param forceConstruction If true, bypasses the constant creation and returns a type.
  * @returns
  */
-function monoProxy<T extends SType, I, O = I>(
+function monoProxy<T extends SType, I, O = I, D = O>(
   ctor: Constructable<T>,
   cache?: T,
   forceConstruction?: boolean
-): SProxy<T, I, O> {
+): SProxy<T, I, O, D> {
   return new Proxy(ctor, {
     apply: (target, _, args) => {
       const instance = cache ?? new target();
@@ -93,10 +111,13 @@ export const SGroupElement = monoProxy<SGroupElementType, ByteInput, Uint8Array>
   descriptors.groupElement
 );
 
-export const SSigmaProp = monoProxy<SSigmaPropType, SConstant<Uint8Array>>(
+// Decodes to raw bytes: the public key of a ProveDlog, or any other proposition serialized.
+export const SSigmaProp = monoProxy<
   SSigmaPropType,
-  descriptors.sigmaProp
-);
+  SConstant<Uint8Array>,
+  SConstant<Uint8Array>,
+  Uint8Array
+>(SSigmaPropType, descriptors.sigmaProp);
 
 type SUnit = () => SConstant<undefined, SUnitType>;
 export const SUnit = monoProxy(SUnitType, undefined, true) as unknown as SUnit;
@@ -106,6 +127,23 @@ export const SBox = monoProxy(SBoxType, undefined, true) as unknown as SBox;
 
 type SAvlTree = (value?: AvlTreeData) => SConstant<AvlTreeData, SAvlTreeType>;
 export const SAvlTree = monoProxy(SAvlTreeType, undefined, true) as unknown as SAvlTree;
+
+type DecodedColl<C> =
+  C extends SConstant<infer D, infer T> ? SConstant<DecodedElements<D, T>, SCollType<T>> : never;
+
+// The data is unknown if the element type is, since bytes don't decode to an array.
+type DecodedElements<D, T extends SType> = SType extends T
+  ? unknown
+  : T extends SByteType
+    ? Uint8Array
+    : D[];
+
+type DecodedPair<L, R> =
+  L extends SConstant<infer LD, infer LT>
+    ? R extends SConstant<infer RD, infer RT>
+      ? SConstant<[LD, RD], STupleType<[LT, RT]>>
+      : never
+    : never;
 
 type SColl = {
   <D, T extends SByteType>(
@@ -117,7 +155,9 @@ type SColl = {
     elements: ByteInput[]
   ): SConstant<Uint8Array[], T>;
 
-  <D, T extends SType>(type: SConstructor<D, T>): SConstructor<D[], T>;
+  <D, T extends SType, C extends SConstant = SConstant>(
+    type: SConstructor<D, T, C>
+  ): SConstructor<D[], T, DecodedColl<C>>;
   <D, T extends SType>(type: SConstructor<D, T>, elements: D[]): SConstant<D[], T>;
 };
 
@@ -143,10 +183,21 @@ export function STuple(...items: SConstant[]) {
 type ByteInputOr<D, T extends SType> = T extends SByteType ? ByteInput | D : D;
 type SPair = {
   <L, R>(left: SConstant<L>, right: SConstant<R>): SConstant<[L, R], STupleType>;
-  <LD, RD, LT extends SType, RT extends SType>(
-    left: SConstructor<LD, LT>,
-    right: SConstructor<RD, RT>
-  ): SConstructor<[ByteInputOr<LD, LT>, ByteInputOr<RD, RT>]>;
+  <
+    LD,
+    RD,
+    LT extends SType,
+    RT extends SType,
+    LC extends SConstant = SConstant,
+    RC extends SConstant = SConstant
+  >(
+    left: SConstructor<LD, LT, LC>,
+    right: SConstructor<RD, RT, RC>
+  ): SConstructor<
+    [ByteInputOr<LD, LT>, ByteInputOr<RD, RT>],
+    SType | SCollType<SType>,
+    DecodedPair<LC, RC>
+  >;
 };
 
 export const SPair = genericProxy<STupleType, SPair>(STupleType, (target, _, args) => {

@@ -4,8 +4,8 @@ import { SigmaByteReader, SigmaByteWriter, estimateVLQSize } from "./coders";
 import { estimateBoxSize } from "./serializers/boxSerializer";
 import { dataSerializer } from "./serializers/dataSerializer";
 import { typeSerializer } from "./serializers/typeSerializer";
-import type { SType } from "./types";
-import { descriptors, isColl, isTuple } from "./types/descriptors";
+import type { SConstructor, SType } from "./types";
+import { descriptors, isColl, isSameType, isTuple } from "./types/descriptors";
 
 export const MAX_CONSTANT_LENGTH = 4096;
 
@@ -162,6 +162,8 @@ function estimateDataSize(type: SType, data: unknown): number {
 /**
  * Decodes a byte input into a Sigma constant of type `SConstant<D, T>`.
  *
+ * The type parameters are not checked at runtime, use {@link decodeAs} to check the type.
+ *
  * @template D - The data type of the constant.
  * @template T - The type of the constant.
  * @param value - The value to decode.
@@ -174,6 +176,46 @@ export function decode<D = unknown, T extends SType = SType>(
 
   try {
     return SConstant.from<D, T>(value);
+  } catch {
+    return;
+  }
+}
+
+/**
+ * Fails when more data is expected at the end of the input. The base reader returns zero
+ * for a VLQ integer there, so a truncated constant could pass for a valid one.
+ */
+class StrictSigmaByteReader extends SigmaByteReader {
+  override get isEmpty(): boolean {
+    if (super.isEmpty) throw new RangeError("Unexpected end of input.");
+    return false;
+  }
+}
+
+/**
+ * Decodes a byte input into a Sigma constant, only if it is of the expected type.
+ *
+ * The whole type must match, including nested ones, and no conversion is made. Only the type
+ * is checked, not the contents, such as the length of a collection.
+ *
+ * @example
+ * decodeAs(box.additionalRegisters.R4, SLong)?.data; // bigint | undefined
+ * decodeAs(box.additionalRegisters.R5, SColl(SByte))?.data; // Uint8Array | undefined
+ *
+ * @param value - The value to decode.
+ * @param type - The constructor of the expected type, such as `SLong` or `SColl(SLong)`.
+ * @returns The decoded constant or `undefined` if the value is `undefined`, malformed,
+ * truncated, or of another type.
+ */
+export function decodeAs<C extends SConstant>(
+  value: ByteInput | undefined,
+  type: SConstructor<never, SType, C>
+): C | undefined {
+  if (value === undefined) return;
+
+  try {
+    const constant = SConstant.from(new StrictSigmaByteReader(value));
+    return isSameType(constant.type, type()) ? (constant as C) : undefined;
   } catch {
     return;
   }

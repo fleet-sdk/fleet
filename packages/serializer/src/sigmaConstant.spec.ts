@@ -33,8 +33,8 @@ import {
 } from "./coders/numRanges";
 import { dataSerializer } from "./serializers";
 import type { AvlTreeData } from "./serializers/avlTreeSerializer";
-import { SConstant, decode, parse, stypeof } from "./sigmaConstant";
-import type { SGroupElementType } from "./types";
+import { SConstant, decode, decodeAs, parse, stypeof } from "./sigmaConstant";
+import type { SConstructor, SGroupElementType } from "./types";
 import {
   SBigInt,
   SBool,
@@ -49,7 +49,7 @@ import {
   STupleType,
   SUnit
 } from "./types/";
-import { SAvlTree, SBox, STuple } from "./types/constructors";
+import { SAvlTree, SBox, SPair as SPairCtor, STuple } from "./types/constructors";
 import { descriptors } from "./types/descriptors";
 
 describe("Primitive types serialization and parsing", () => {
@@ -475,6 +475,140 @@ describe("Safe decoding", () => {
     expect(decode("deadbeef")).to.be.undefined;
     expect(decode(undefined)).to.be.undefined;
     expect(decode("")).to.be.undefined;
+  });
+});
+
+describe("Typed decoding", () => {
+  const pk = "02d481d399b808586e94dfd907439b2671999e1d7a97b1705d3363707930a6ec59";
+  const pkBytes = hex.decode(pk);
+
+  const vectors: {
+    type: SConstructor<never>;
+    name: string;
+    constant: SConstant;
+    data: unknown;
+  }[] = [
+    { type: SBool, name: "SBool", constant: SBool(true), data: true },
+    { type: SByte, name: "SByte", constant: SByte(1), data: 1 },
+    { type: SShort, name: "SShort", constant: SShort(1), data: 1 },
+    { type: SInt, name: "SInt", constant: SInt(1), data: 1 },
+    { type: SLong, name: "SLong", constant: SLong(1n), data: 1n },
+    { type: SBigInt, name: "SBigInt", constant: SBigInt(1n), data: 1n },
+    { type: SGroupElement, name: "SGroupElement", constant: SGroupElement(pk), data: pkBytes },
+    {
+      type: SSigmaProp,
+      name: "SSigmaProp",
+      constant: SSigmaProp(SGroupElement(pk)),
+      data: pkBytes
+    },
+    { type: SColl(SInt), name: "SColl[SInt]", constant: SColl(SInt, [1, 2]), data: [1, 2] },
+    { type: SColl(SLong), name: "SColl[SLong]", constant: SColl(SLong, [1n, 2n]), data: [1n, 2n] },
+    {
+      type: SColl(SBool),
+      name: "SColl[SBool]",
+      constant: SColl(SBool, [true, false]),
+      data: [true, false]
+    },
+    {
+      type: SColl(SByte),
+      name: "SColl[SByte]",
+      constant: SColl(SByte, "cafe"),
+      data: hex.decode("cafe")
+    },
+    {
+      type: SColl(SColl(SByte)),
+      name: "SColl[SColl[SByte]]",
+      constant: SColl(SColl(SByte), ["cafe", "beef"]),
+      data: [hex.decode("cafe"), hex.decode("beef")]
+    },
+    {
+      type: SPairCtor(SInt, SLong),
+      name: "(SInt, SLong)",
+      constant: SPairCtor(SInt(1), SLong(2n)),
+      data: [1, 2n]
+    },
+    {
+      type: SPairCtor(SInt, SColl(SByte)),
+      name: "(SInt, SColl[SByte])",
+      constant: SPairCtor(SInt(1), SColl(SByte, "cafe")),
+      data: [1, hex.decode("cafe")]
+    }
+  ];
+
+  test.each(vectors)("Should match only $name", ({ type, name, constant, data }) => {
+    const decoded = decodeAs(constant.toHex(), type);
+    expect(decoded).to.be.instanceOf(SConstant);
+    expect(decoded?.data).to.be.deep.equal(data);
+    expect(decoded?.type.toString()).to.be.equal(name);
+    expect(decoded?.toHex()).to.be.equal(constant.toHex());
+    expect(decodeAs(constant.bytes, type)?.data).to.be.deep.equal(data);
+
+    for (const other of vectors) {
+      if (other.name === name) continue;
+      expect(decodeAs(other.constant.toHex(), type), `${other.name} as ${name}`).to.be.undefined;
+    }
+  });
+
+  it("Should decode sigma propositions other than ProveDlog to their raw bytes", () => {
+    const sigma = `9602cd${pk}cd${pk}`; // two public keys joined with `&&`
+    expect(decodeAs(`08${sigma}`, SSigmaProp)?.data).to.be.deep.equal(hex.decode(sigma));
+  });
+
+  it("Should return undefined for nested type mismatches", () => {
+    expect(decodeAs(SColl(SInt, [1]).toHex(), SColl(SLong))).to.be.undefined;
+    expect(decodeAs(SColl(SColl(SInt), [[1]]).toHex(), SColl(SColl(SLong)))).to.be.undefined;
+    expect(decodeAs(SPairCtor(SLong(1n), SInt(1)).toHex(), SPairCtor(SInt, SLong))).to.be.undefined;
+    expect(decodeAs(STuple(SInt(1), SLong(1n), SInt(1)).toHex(), SPairCtor(SInt, SLong))).to.be
+      .undefined;
+  });
+
+  it("Should match empty collections by element type", () => {
+    const empty = SColl(SLong, []).toHex();
+    expect(decodeAs(empty, SColl(SLong))?.data).to.be.deep.equal([]);
+    expect(decodeAs(empty, SColl(SInt))).to.be.undefined;
+  });
+
+  it("Should not confuse a type variable with the type it is named after", () => {
+    // empty Coll of a 1-item tuple, whose item is a type variable named "SInt, SLong"
+    const name = hex.encode(new TextEncoder().encode("SInt, SLong"));
+    const spoofed = `0c6001670b${name}00`;
+
+    expect(decode(spoofed)?.type.toString()).to.be.equal("SColl[(SInt, SLong)]");
+    expect(decodeAs(spoofed, SColl(SPairCtor(SInt, SLong)))).to.be.undefined;
+  });
+
+  it("Should return undefined for missing or invalid input", () => {
+    expect(decodeAs(undefined, SLong)).to.be.undefined;
+    expect(decodeAs("", SLong)).to.be.undefined;
+    expect(decodeAs("not hex", SLong)).to.be.undefined;
+    expect(decodeAs("deadbeef", SLong)).to.be.undefined;
+  });
+
+  test.each(vectors)("Should return undefined for a truncated $name", ({ type, constant }) => {
+    const bytes = constant.serialize();
+    for (let length = 0; length < bytes.length; length++) {
+      expect(decodeAs(bytes.slice(0, length), type), `${length} bytes`).to.be.undefined;
+    }
+  });
+
+  it("Should return undefined if the expected type is not a type constructor", () => {
+    const long = SLong(1n).toHex();
+
+    expect(decodeAs(long, SLong() as never)).to.be.undefined;
+    expect(decodeAs(long, 0 as never)).to.be.undefined;
+    expect(decodeAs(long, undefined as never)).to.be.undefined;
+    expect(decodeAs(SUnit().toHex(), SUnit as never)).to.be.undefined;
+  });
+});
+
+describe("Untyped decoding", () => {
+  it("Should be safe to use as a callback", () => {
+    const values = [SInt(1).toHex(), SLong(2n).toHex(), "deadbeef", SBool(true).toHex()];
+    expect(values.map(decode).map((c) => c?.data)).to.be.deep.equal([1, 2n, undefined, true]);
+  });
+
+  it("Should read an integer missing from the end of the input as zero", () => {
+    expect(decode("05")?.data).to.be.equal(0n);
   });
 });
 
