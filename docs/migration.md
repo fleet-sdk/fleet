@@ -75,6 +75,7 @@ Contracts run by `MockChain` see `HEIGHT` equal to `chain.height`; it used to be
 
 - `isHex()` returns `false` for `0x`-prefixed or padded strings. Remove the prefix first. This also means `ErgoMessage.fromData("0x…")` is treated as text.
 - `validateAddress()` returns `false` for malformed text instead of throwing, and rejects encoded message hashes.
+- `ErgoBox.validate()` and `isValid()` return `false` for boxes that can't be serialized instead of throwing.
 - `compile()` throws for unknown networks, which used to mean testnet, and for versions other than 0 to 3.
 - Minting or burning an amount of zero or less throws `RangeError`, and a transaction without inputs or outputs throws `MalformedTransaction`.
 - The serializer rejects out-of-range integers, reads past the end of the input, trailing bytes after a transaction, and registers with gaps.

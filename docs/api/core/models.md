@@ -291,8 +291,8 @@ class ErgoBox<R extends NonMandatoryRegisters = NonMandatoryRegisters> {
 | --- | --- |
 | `toPlainObject(type: "minimal" \| "EIP-12")` | `"minimal"` returns `{ boxId }`; `"EIP-12"` returns the full box with string amounts. |
 | `toCandidate()` | The underlying box candidate. |
-| `isValid()` | Whether `boxId` matches the contents. |
-| `ErgoBox.validate(box)` | Static. Whether a plain box's `boxId` matches its contents. |
+| `isValid()` | Whether `boxId` matches the contents. `false` if the box can't be serialized. |
+| `ErgoBox.validate(box)` | Static. Whether a plain box's `boxId` matches its contents. `false` if the box can't be serialized. |
 
 ### ErgoUnsignedInput
 

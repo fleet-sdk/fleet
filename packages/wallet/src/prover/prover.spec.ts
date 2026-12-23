@@ -716,6 +716,14 @@ describe("Input contents validation", () => {
     expect(() => prover.signInput(tx, 0, key)).not.to.throw();
   });
 
+  it("Should throw if an input can't be serialized", () => {
+    const tx = mockTx();
+    tx.inputs[1].ergoTree = "zz";
+    const error = `The contents of the input 1 don't match its box id: ${tx.inputs[1].boxId}`;
+
+    expect(() => prover.signInput(tx, 0, key)).to.throw(error);
+  });
+
   it.each(Object.entries(forgeries))("Should throw if input's %s is forged", (_, forgery) => {
     const tx = mockTx();
     Object.assign(tx.inputs[1], forgery);
