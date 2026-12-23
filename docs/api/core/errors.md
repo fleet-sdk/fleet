@@ -101,13 +101,26 @@ A selection strategy returned the same box more than once.
 
 More than `MAX_TOKENS_PER_BOX` (100) distinct tokens were added to one output.
 
+### InsufficientBoxValue
+
+An output holds less than the [minimum value](/ergo/transactions#minimum-box-value) for its size. Thrown when building, and by `MockChain` when executing.
+
+```ts
+class InsufficientBoxValue extends FleetError {
+  readonly index: number;
+  readonly value: bigint;
+  readonly minValue: bigint;
+  constructor(index: number, value: bigint, minValue: bigint);
+}
+```
+
 ### InsufficientTokenAmount
 
-`TokensCollection.remove()` was asked to subtract more of a token than the collection holds.
+`TokensCollection.remove()` was asked to subtract more of a token than the collection holds, or an output was built with a negative token amount.
 
 ### NotFoundError
 
-An item to remove isn't in a collection.
+An item to remove isn't in a collection, or a [context extension callback](/api/core/models#contextvarcallback) asked for the index of an output that isn't in the transaction.
 
 ### UndefinedCreationHeight
 
@@ -116,6 +129,16 @@ An output was built without a creation height.
 ### UndefinedMintingContext
 
 An output that mints a token was built without the transaction inputs needed to determine the token ID.
+
+### UnresolvedContextExtension
+
+An input was read or serialized while its context extension had [callbacks](/api/core/models#contextvarcallback) not yet resolved by `TransactionBuilder.build()`. Read the inputs of the built transaction instead.
+
+```ts
+class UnresolvedContextExtension extends FleetError {
+  constructor(boxId: string, keys: string[]);
+}
+```
 
 ## Re-Exported from `@fleet-sdk/common`
 

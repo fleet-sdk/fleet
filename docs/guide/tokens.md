@@ -45,6 +45,8 @@ new OutputBuilder(SAFE_MIN_BOX_VALUE, "9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhF
 
 If you add a token that is already in the output, the amounts are summed into a single entry, so the box never lists the same token twice by accident. Pass `{ sum: false }` as the second argument to append a separate entry instead.
 
+A negative amount subtracts from what the output already holds, which is useful when recreating a contract box with `OutputBuilder.from()`. If you subtract more than it holds, building throws `InsufficientTokenAmount`.
+
 Tokens with an amount of zero are dropped when the output is built. A single output can hold at most 100 distinct tokens; adding a 101st throws `MaxTokensOverflow`.
 
 ### Sending NFTs

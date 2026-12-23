@@ -1,6 +1,6 @@
 import { regularBoxes } from "_test-vectors";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { Amount, Box, BoxCandidate } from "../types";
+import type { Amount, Box, BoxCandidate, NonMandatoryRegisters } from "../types";
 import { hasDuplicatesBy, uniq } from "./array";
 import { isEmpty } from "./assertions";
 import { sumBy } from "./bigInt";
@@ -478,5 +478,24 @@ describe("ensureUTxOBigInt()", () => {
     expectTypeOf(mappedCandidates).toEqualTypeOf<BoxCandidate<bigint>[]>();
     expect(mappedBoxes).toEqual(regularBoxes);
     expect(mappedCandidates).toEqual(regularBoxes);
+  });
+
+  it("Should preserve register types", () => {
+    type Registers = { R4: string; R5: string } & NonMandatoryRegisters;
+
+    const additionalRegisters: Registers = { R4: "0402", R5: "0404" };
+    const box: Box<Amount, Registers> = { ...regularBoxes[0], additionalRegisters };
+    const candidate: BoxCandidate<Amount, Registers> = box;
+
+    const ensuredBox = ensureUTxOBigInt(box);
+    const ensuredCandidate = ensureUTxOBigInt(candidate);
+    const mappedBoxes = [box].map(ensureUTxOBigInt);
+
+    expectTypeOf(ensuredBox).toEqualTypeOf<Box<bigint, Registers>>();
+    expectTypeOf(ensuredCandidate).toEqualTypeOf<BoxCandidate<bigint, Registers>>();
+    expectTypeOf(mappedBoxes).toEqualTypeOf<Box<bigint, Registers>[]>();
+    expect(ensuredBox.additionalRegisters).toEqual(additionalRegisters);
+    expect(ensuredCandidate.additionalRegisters).toEqual(additionalRegisters);
+    expect(mappedBoxes[0].additionalRegisters).toEqual(additionalRegisters);
   });
 });

@@ -61,6 +61,18 @@ It also throws if the contents of an input or data input don't match its `boxId`
 
 ERG-only change boxes must now hold the minimum box value. A build that used to leave dust as change selects another input, or throws `InsufficientInputs` if there isn't one. See [Change Boxes Cost ERG Too](/best-practices/fees#change-boxes-cost-erg-too).
 
+### Minimum Value of Outputs
+
+`build()` throws `InsufficientBoxValue` if any output, including the fee, holds less than the minimum for its size, and `MockChain` rejects such transactions as a node would. Raise the value, or use [`estimateMinBoxValue()`](/best-practices/fees#paying-the-exact-minimum-box-value). If a test needs dust outputs, allow them in both places:
+
+```ts
+import { TransactionBuilder } from "@fleet-sdk/core";
+import { MockChain } from "@fleet-sdk/mock-chain";
+
+new TransactionBuilder(height).configure((settings) => settings.allowDustOutputs());
+new MockChain({ parameters: { minValuePerByte: 0 } });
+```
+
 ### Built Transactions Are Copies
 
 `build()` no longer sets the creation height or registers of the `OutputBuilder`s you pass in. The arrays and boxes returned by `ErgoUnsignedTransaction` are copies, so changing them doesn't change the transaction. Set context extensions on inputs before building.
@@ -78,7 +90,7 @@ Contracts run by `MockChain` see `HEIGHT` equal to `chain.height`; it used to be
 - `ErgoBox.validate()` and `isValid()` return `false` for boxes that can't be serialized instead of throwing.
 - `compile()` throws for unknown networks, which used to mean testnet, and for versions other than 0 to 3.
 - Minting or burning an amount of zero or less throws `RangeError`, and a transaction without inputs or outputs throws `MalformedTransaction`.
-- The serializer rejects out-of-range integers, reads past the end of the input, trailing bytes after a transaction, and registers with gaps.
+- The serializer rejects out-of-range integers, reads past the end of the input, trailing bytes after a transaction, and registers with gaps. An integer missing from the end of the input used to be read as zero, so `decode("05")`, a `Long` without a value, now returns `undefined` instead of `0n`.
 
 ### Removed Word List
 
@@ -110,15 +122,15 @@ Replace `undecimalize()` first. It strips characters it doesn't understand inste
 
 ### Decoding with `parse()` and `SParse()`
 
-`parse()` from `@fleet-sdk/serializer` and `SParse()` from `@fleet-sdk/core` return only the data and throw (or silently return `undefined` in `"safe"` mode) on invalid input. `decode()` returns the full constant, including its type, or `undefined`:
+`parse()` from `@fleet-sdk/serializer` and `SParse()` from `@fleet-sdk/core` return only the data and throw (or silently return `undefined` in `"safe"` mode) on invalid input. `decodeAs()` checks the type and returns the full constant, or `undefined`. If you don't know the type in advance, use `decode()`:
 
 <!-- no-typecheck -->
 ```ts
 import { parse } from "@fleet-sdk/serializer"; // [!code --]
-import { decode } from "@fleet-sdk/serializer"; // [!code ++]
+import { SLong, decodeAs } from "@fleet-sdk/serializer"; // [!code ++]
 
 const price = parse<bigint>(register); // [!code --]
-const price = decode<bigint>(register)?.data; // [!code ++]
+const price = decodeAs(register, SLong)?.data; // [!code ++]
 ```
 
 Since serializer 0.7.0, `decode()` returns an `SConstant` rather than the data itself. If you upgraded from an earlier version, add `.data`.
@@ -153,10 +165,10 @@ Highlights that change how you write code. See the changelogs for everything els
 | --- | --- |
 | all 0.13.0 (beta) | **Breaking:** Node.js 22 or later, and the changes in [Upgrading to 0.13](#upgrading-to-0-13) |
 | common 0.13.0 (beta) | `decimalize()` and `undecimalize()` are deprecated |
-| core 0.13.0 (beta) | `OutputBuilder.clone()`, and `setValuePerByte()` for change boxes |
+| core 0.13.0 (beta) | `OutputBuilder.clone()`, `setValuePerByte()`, `allowDustOutputs()`, and [callbacks](/guide/contract-interaction#pointing-at-an-output) in `setContextExtension()` |
 | wallet 0.13.0 (beta) | `Prover.signInput()`, and `null` entries in a `KeyMap` for inputs without a proof |
 | compiler 0.13.0 (beta) | ErgoTree versions 2 and 3, and `Network` values for the `network` option |
-| serializer 0.13.0 (beta) | Boxes with ErgoTrees that don't declare their size, `readErgoTree()`, and more type classes |
+| serializer 0.13.0 (beta) | Boxes with ErgoTrees that don't declare their size, `readErgoTree()`, `decodeAs()`, and more type classes |
 | core 0.12.0 | `ErgoTree.from()` loads `ergoc` JSON output, and `replaceConstant()` accepts constant names |
 | core 0.10.0 | Tokens with an amount of zero are dropped when an output is built |
 | core 0.9.0 | `ErgoTree` gained `template`, `constants`, and `replaceConstant()` |

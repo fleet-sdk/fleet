@@ -320,10 +320,12 @@ Returns a copy of a box or candidate with `bigint` value and token amounts.
 ```ts
 function ensureUTxOBigInt<T extends BoxCandidate<Amount>>(
   box: T
-): [T] extends [Box<Amount>] ? Box<bigint> : BoxCandidate<bigint>
+): [T] extends [Box<Amount>]
+  ? Box<bigint, T["additionalRegisters"] & NonMandatoryRegisters>
+  : BoxCandidate<bigint, T["additionalRegisters"] & NonMandatoryRegisters>
 ```
 
-It can be passed directly to `map()`: `boxes.map(ensureUTxOBigInt)`.
+Register types are preserved: a `Box<string, R4ToR5Registers>` becomes a `Box<bigint, R4ToR5Registers>`. It can be passed directly to `map()`: `boxes.map(ensureUTxOBigInt)`.
 
 #### areRegistersDenselyPacked()
 

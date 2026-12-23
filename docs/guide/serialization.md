@@ -35,16 +35,26 @@ SInt(42).toHex(); // "0454"
 SInt(42).serialize(); // Uint8Array [4, 84]
 ```
 
-To read hex or bytes back, use `decode()`. It returns `undefined` instead of throwing if the input is missing or malformed, which suits data read from the blockchain:
+To read hex or bytes back, use `decode()`. It returns `undefined` instead of throwing if the input is missing, malformed, or truncated, which suits data read from the blockchain:
 
 ```ts
 import { decode } from "@fleet-sdk/serializer";
 
-const value = decode<number>("0454");
+const value = decode("0454");
+value?.type.toString(); // "SInt"
 value?.data; // 42
 ```
 
-`SConstant.from()` does the same but throws on invalid input; use it when invalid data is a bug.
+When you know which type to expect, use `decodeAs()`. It also returns `undefined` if the type doesn't match, and TypeScript infers the type of `data`:
+
+```ts
+import { decodeAs } from "@fleet-sdk/serializer";
+
+decodeAs("0454", SInt)?.data; // 42
+decodeAs("0454", SLong); // undefined
+```
+
+`SConstant.from()` works like `decode()` but throws on invalid input; use it when invalid data is a bug.
 
 ## Inspecting Unknown Data
 

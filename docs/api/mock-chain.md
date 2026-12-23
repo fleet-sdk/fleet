@@ -82,7 +82,9 @@ execute(
 - **options.log**: print balance changes, or the failure reason.
 - **baseCost**: initial cost added to script evaluation.
 - **Returns** `true` on success.
-- **Throws** the interpreter's error on failure, unless `throw: false`.
+- **Throws** `InsufficientBoxValue` if an output holds less than the minimum value for its size, or the interpreter's error on failure, unless `throw: false`.
+
+The minimum is calculated from the chain's `minValuePerByte` parameter. Create the chain with `parameters: { minValuePerByte: 0 }` to disable the check.
 
 New boxes get their final `transactionId`, `index`, and `boxId`. Outputs whose ErgoTree matches no party are not tracked. The transaction object you pass isn't modified.
 
@@ -200,8 +202,15 @@ function execute(
 Creates a box with a valid ID. Unspecified fields get defaults: value `SAFE_MIN_BOX_VALUE`, no tokens or registers, a random transaction ID, index 0.
 
 ```ts
-function mockUTxO(mock: Partial<Omit<Box<bigint>, "boxId">> & { ergoTree: string }): Box<bigint>
+type MockBoxOptions = Partial<Omit<Box<bigint>, "boxId">> & { ergoTree: string };
+
+function mockUTxO<R extends NonMandatoryRegisters>(
+  mock: MockBoxOptions & { additionalRegisters: R }
+): Box<bigint, R & NonMandatoryRegisters>
+function mockUTxO(mock: MockBoxOptions): Box<bigint>
 ```
+
+When `additionalRegisters` is given, the returned box keeps its register types.
 
 **Example**
 

@@ -1,8 +1,10 @@
-import { SBool } from "@fleet-sdk/serializer";
+import { SBool, SInt, serializeTransaction } from "@fleet-sdk/serializer";
 import { regularBoxes } from "_test-vectors";
 import { ErgoBox } from "packages/core/dist";
 import { describe, expect, it, test } from "vitest";
+import { UnresolvedContextExtension } from "../errors";
 import { ErgoUnsignedInput } from "./ergoUnsignedInput";
+import { ErgoUnsignedTransaction } from "./ergoUnsignedTransaction";
 
 describe("Construction", () => {
   test.each(regularBoxes)("Should construct from a vanilla object", (box) => {
@@ -154,5 +156,62 @@ describe("Unsigned data input object conversion", () => {
         index: box.index
       });
     }
+  });
+});
+
+describe("Unresolved context extension", () => {
+  const unresolved = () =>
+    new ErgoUnsignedInput(regularBoxes[0]).setContextExtension({
+      0: "0402",
+      1: () => SInt(1),
+      3: () => SInt(3)
+    });
+
+  it("Should throw when reading", () => {
+    const input = unresolved();
+
+    expect(() => input.extension).toThrow(UnresolvedContextExtension);
+    expect(() => input.extension).toThrow(input.boxId);
+    expect(() => input.extension).toThrow("1, 3");
+    expect(() => new ErgoUnsignedInput(input)).toThrow(UnresolvedContextExtension);
+  });
+
+  it("Should throw when serializing", () => {
+    const input = unresolved();
+    const outputs = [new ErgoUnsignedInput(regularBoxes[1]).toCandidate()];
+
+    expect(() => input.toPlainObject("minimal")).toThrow(UnresolvedContextExtension);
+    expect(() => input.toPlainObject("EIP-12")).toThrow(UnresolvedContextExtension);
+    expect(() => serializeTransaction({ inputs: [input], dataInputs: [], outputs })).toThrow(
+      UnresolvedContextExtension
+    );
+    expect(() => new ErgoUnsignedTransaction([input], [], outputs)).toThrow(
+      UnresolvedContextExtension
+    );
+  });
+
+  it("Should not affect members that don't depend on the extension", () => {
+    const input = unresolved();
+
+    expect(input.isValid()).toBe(true);
+    expect(input.toDataInputPlainObject("minimal")).toEqual({ boxId: input.boxId });
+  });
+
+  it("Should replace callbacks and constants individually", () => {
+    const input = unresolved();
+
+    input.setContextExtension({ 1: SInt(10), 3: undefined }); // undefined values are ignored
+    expect(() => input.extension).toThrow(UnresolvedContextExtension);
+
+    input.setContextExtension({ 3: "0404" });
+    expect(input.extension).toEqual({ 0: "0402", 1: SInt(10).toHex(), 3: "0404" });
+
+    input.setContextExtension({ 0: () => SInt(1) }).setContextExtension({ 0: () => SInt(20) });
+    expect(() => input.extension).toThrow(UnresolvedContextExtension);
+    expect(input.resolveContextExtension({ outputIndex: () => 0 }).extension).toEqual({
+      0: SInt(20).toHex(),
+      1: SInt(10).toHex(),
+      3: "0404"
+    });
   });
 });

@@ -10,7 +10,7 @@ import {
   isHex,
   some
 } from "@fleet-sdk/common";
-import { ErgoBox, ErgoMessage, ErgoUnsignedTransaction } from "@fleet-sdk/core";
+import { ErgoBox, ErgoMessage, type ErgoUnsignedTransaction } from "@fleet-sdk/core";
 import { type ByteInput, blake2b256, ensureBytes, hex } from "@fleet-sdk/crypto";
 import { serializeBox, serializeTransaction } from "@fleet-sdk/serializer";
 import type { ErgoHDKey } from "../ergoHDKey";
@@ -91,11 +91,11 @@ export class Prover implements ISigmaProver {
       bytes = isHex(message)
         ? hex.decode(message)
         : ErgoMessage.decode(message).serialize().toBytes();
-    } else if (message instanceof ErgoMessage) {
-      bytes = message.serialize().toBytes();
     } else if (message instanceof Uint8Array) {
       bytes = message;
-    } else if (message instanceof ErgoUnsignedTransaction) {
+    } else if (isErgoMessage(message)) {
+      bytes = message.serialize().toBytes();
+    } else if (isErgoUnsignedTransaction(message)) {
       bytes = message.toBytes();
     } else {
       bytes = serializeTransaction({
@@ -180,7 +180,20 @@ function mapOutput(txId: string) {
 }
 
 function flattenTransactionObject(tx: UnsignedTransaction): EIP12UnsignedTransaction {
-  return tx instanceof ErgoUnsignedTransaction ? tx.toEIP12Object() : tx;
+  return isErgoUnsignedTransaction(tx) ? tx.toEIP12Object() : tx;
+}
+
+/*
+ * The checks below look at the shape instead of using `instanceof`, which fails for objects
+ * created by another loaded copy of the core package.
+ */
+
+function isErgoUnsignedTransaction(message: object): message is ErgoUnsignedTransaction {
+  return "toEIP12Object" in message;
+}
+
+function isErgoMessage(message: object): message is ErgoMessage {
+  return "serialize" in message;
 }
 
 /**

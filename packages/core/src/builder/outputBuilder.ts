@@ -21,7 +21,11 @@ import {
 } from "@fleet-sdk/common";
 import { utf8 } from "@fleet-sdk/crypto";
 import { SByte, SColl, type SConstant, estimateBoxSize } from "@fleet-sdk/serializer";
-import { InvalidRegistersPacking, UndefinedCreationHeight } from "../errors";
+import {
+  InsufficientTokenAmount,
+  InvalidRegistersPacking,
+  UndefinedCreationHeight
+} from "../errors";
 import { ErgoAddress, type ErgoBox, ErgoTree, type ErgoUnsignedInput } from "../models";
 import { type TokenAddOptions, TokensCollection } from "../models/collections/tokensCollection";
 import { ErgoBoxCandidate } from "../models/ergoBoxCandidate";
@@ -38,6 +42,8 @@ export function estimateMinBoxValue(valuePerByte = BOX_VALUE_PER_BYTE): BoxValue
   };
 }
 
+/** Largest height a box can hold (max signed 32-bit integer), 5 bytes when VLQ-encoded. */
+const MAX_CREATION_HEIGHT = 0x7fffffff;
 const DUMB_TOKEN_ID = "0000000000000000000000000000000000000000000000000000000000000000";
 
 export class OutputBuilder {
@@ -207,7 +213,15 @@ export class OutputBuilder {
       throw new Error("A minted token must have a positive amount.");
     }
 
-    const tokens = this.assets.toArray(transactionInputs?.[0]?.boxId).filter((x) => x.amount > _0n);
+    const tokens = this.assets.toArray(transactionInputs?.[0]?.boxId).filter((token) => {
+      if (token.amount < _0n) {
+        throw new InsufficientTokenAmount(
+          `Token '${token.tokenId}' has a negative amount in the output: ${token.amount}.`
+        );
+      }
+
+      return token.amount > _0n;
+    });
 
     this.#registers = this.#resolveRegisters();
 
@@ -225,15 +239,15 @@ export class OutputBuilder {
     );
   }
 
+  /**
+   * Estimates the size of the box in bytes. If the creation height is not set, the largest
+   * possible one is assumed, so the box can't outgrow the estimate once its height is known.
+   */
   estimateSize(value = SAFE_MIN_BOX_VALUE): number {
-    if (isUndefined(this.creationHeight)) {
-      throw new Error("Creation height must be set");
-    }
-
     const plainBoxObject: BoxCandidate<bigint> = {
       value,
       ergoTree: this.ergoTree,
-      creationHeight: this.creationHeight,
+      creationHeight: this.creationHeight ?? MAX_CREATION_HEIGHT,
       assets: this.#tokens.toArray(DUMB_TOKEN_ID),
       additionalRegisters: this.#resolveRegisters()
     };

@@ -10,6 +10,7 @@ import {
 } from "@fleet-sdk/core";
 import { hex } from "@fleet-sdk/crypto";
 import { Address, Transaction, verify_signature } from "ergo-lib-wasm-nodejs";
+import * as otherCore from "packages/core/src";
 import { describe, expect, it } from "vitest";
 import { mockUTxO } from "../../../mock-chain/src"; // let's avoid circular dependencies
 import { ErgoHDKey } from "../ergoHDKey";
@@ -682,6 +683,38 @@ describe("Message signing", () => {
     expect(() => prover.signMessage(message, neuteredKey as ErgoHDKey)).to.throw(
       "Private key is not present"
     );
+  });
+});
+
+describe("Objects created by another copy of the core package", () => {
+  const key = ErgoHDKey.fromMnemonicSync(generateMnemonic());
+  const prover = new Prover();
+
+  // the casts are needed as the classes are nominally different, due to their private members
+  it("Should sign and verify transactions", () => {
+    const unsignedTx = new otherCore.TransactionBuilder(height)
+      .from(mockUTxO({ value: 1_000_000_000n, ergoTree: key.address.ergoTree }))
+      .to(new otherCore.OutputBuilder(10_000_000n, externalAddress))
+      .sendChangeTo(key.address.encode())
+      .payMinFee()
+      .build() as unknown as ErgoUnsignedTransaction;
+    expect(unsignedTx).not.toBeInstanceOf(ErgoUnsignedTransaction);
+
+    const signedTx = prover.signTransaction(unsignedTx, [key]);
+    expect(signedTx.id).to.be.equal(unsignedTx.id);
+
+    const signedInput = prover.signInput(unsignedTx, 0, key);
+    for (const { spendingProof } of [signedTx.inputs[0], signedInput]) {
+      expect(prover.verify(unsignedTx, spendingProof?.proofBytes ?? "", key)).to.be.true;
+    }
+  });
+
+  it("Should sign and verify messages", () => {
+    const message = otherCore.ErgoMessage.fromData("hello world") as unknown as ErgoMessage;
+    expect(message).not.toBeInstanceOf(ErgoMessage);
+
+    const proof = prover.signMessage(message, key);
+    expect(prover.verify(message, proof, key)).to.be.true;
   });
 });
 

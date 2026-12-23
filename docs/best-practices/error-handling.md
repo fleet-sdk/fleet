@@ -40,6 +40,7 @@ The error classes in `@fleet-sdk/core` extend `FleetError` from `@fleet-sdk/comm
 | Error | Cause | What to tell the user |
 | --- | --- | --- |
 | `InsufficientInputs` | The inputs can't cover the outputs, fee, burns, and the minimum value of the change boxes. `unreached` holds the missing `nanoErgs` and `tokens`. | "You need X more ERG" or "You need X more of token Y". |
+| `InsufficientBoxValue` | An output holds less than the minimum value for its size. `index`, `value`, and `minValue` describe it. | "The amount is too small. Send at least X ERG." |
 | `NotAllowedTokenBurning` | Tokens would be destroyed without `burnTokens()` or permission. | Usually a bug: a missing `sendChangeTo()`, or outputs built by hand. |
 | `MalformedTransaction` | ERG would be burned (often a missing `sendChangeTo()`), more than one token is being minted, or there are no inputs or outputs. | A bug in your code. |
 | `NonStandardizedMinting` | A token minted in the transaction appears in more than one output. | A bug in your code. |

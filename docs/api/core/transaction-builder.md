@@ -189,7 +189,7 @@ eject(ejector: (context: {
 
 #### build()
 
-Runs plugins, validates minting, selects inputs, creates change, and returns the unsigned transaction.
+Runs plugins, validates minting, selects inputs, creates change, resolves [context extension callbacks](/api/core/models#contextvarcallback), and returns the unsigned transaction.
 
 ```ts
 build(): ErgoUnsignedTransaction
@@ -202,7 +202,9 @@ build(): ErgoUnsignedTransaction
   - `NotAllowedTokenBurning` if tokens would be burned without `burnTokens()` or `allowTokenBurning()`.
   - `InvalidInput` if a selected input's `boxId` doesn't match its contents.
   - `NonStandardizedMinting` if a token minted in this transaction appears in more than one output.
-  - `InvalidRegistersPacking` or `UndefinedCreationHeight` from an output.
+  - `InvalidRegistersPacking`, `UndefinedCreationHeight`, or `InsufficientTokenAmount` from an output.
+  - `InsufficientBoxValue` if an output, including the fee, holds less than the minimum value for its size.
+  - `NotFoundError` if a context extension callback points at an output that isn't in the transaction, or `FleetError` if it doesn't return a value.
   - `DuplicateInputSelectionError` if a custom strategy selects a box twice.
 
 ### TransactionBuilderSettings
@@ -215,11 +217,13 @@ Settings returned by `TransactionBuilder#settings` and passed to `configure()`. 
 | `allowTokenBurning(allow = true)` | `false` | Allow any burn the transaction produces, including from plugins. |
 | `allowTokenBurningFromPlugins(allow = true)` | `false` | Allow plugins to call `burnTokens()`. |
 | `isolateErgOnChange(isolate = true)` | `false` | Put surplus ERG in its own change box instead of the first token change box. |
-| `setValuePerByte(valuePerByte: Amount \| number)` | `360n` | nanoERG per byte used for the minimum value of change boxes. |
+| `setValuePerByte(valuePerByte: Amount \| number)` | `360n` | nanoERG per byte used for the minimum value of every output, including change and fee. |
+| `allowDustOutputs(allow = true)` | `false` | Allow outputs below the minimum box value. Nodes reject these transactions. |
 | `maxTokensPerChangeBox` | | Current value (getter). |
 | `canBurnTokens` | | Current value (getter). |
 | `canBurnTokensFromPlugins` | | `true` if either burning setting allows plugins (getter). |
 | `shouldIsolateErgOnChange` | | Current value (getter). |
+| `canCreateDustOutputs` | | Current value (getter). |
 | `valuePerByte` | | Current value (getter). |
 
 ## Types

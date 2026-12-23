@@ -11,7 +11,7 @@ export default defineConfig({
   base: "/fleet/",
   cleanUrls: true,
   lastUpdated: true,
-  srcExclude: ["OUTLINE.md", "MIGRATION_NOTICE.md", "DOCS_TODO.md"],
+  srcExclude: ["OUTLINE.md", "STYLE_GUIDE.md", "MIGRATION_NOTICE.md", "DOCS_TODO.md"],
   sitemap: { hostname: SITE_URL },
   head: [["meta", { name: "theme-color", content: "#ff5e18" }]],
 

@@ -2,15 +2,38 @@ import { type Amount, type BoxCandidate, Network } from "@fleet-sdk/common";
 import { ensureBigInt, first, some, sumBy, utxoSum } from "@fleet-sdk/common";
 import { FEE_CONTRACT, RECOMMENDED_MIN_FEE_VALUE } from "@fleet-sdk/common";
 import { utf8 } from "@fleet-sdk/crypto";
-import { SByte, SColl, estimateBoxSize } from "@fleet-sdk/serializer";
+import {
+  SBool,
+  SByte,
+  SColl,
+  SInt,
+  decode,
+  estimateBoxSize,
+  serializeBox
+} from "@fleet-sdk/serializer";
 import { invalidBoxes, manyTokensBoxes, regularBoxes } from "_test-vectors";
-import { mockUTxO } from "packages/mock-chain/src";
+import { compile } from "packages/compiler/src";
+import * as otherCore from "packages/core/dist";
+import { MockChain, mockUTxO } from "packages/mock-chain/src";
 import { describe, expect, it, vi } from "vitest";
-import { InsufficientInputs, InvalidInput } from "../errors";
+import {
+  InsufficientBoxValue,
+  InsufficientInputs,
+  InsufficientTokenAmount,
+  InvalidInput,
+  NotFoundError,
+  UnresolvedContextExtension
+} from "../errors";
 import { MalformedTransaction } from "../errors/malformedTransaction";
 import { NonStandardizedMinting } from "../errors/nonStandardizedMinting";
 import { NotAllowedTokenBurning } from "../errors/notAllowedTokenBurning";
-import { ErgoAddress, ErgoUnsignedInput, InputsCollection, MAX_TOKENS_PER_BOX } from "../models";
+import {
+  ErgoAddress,
+  ErgoUnsignedInput,
+  type ErgoUnsignedTransaction,
+  InputsCollection,
+  MAX_TOKENS_PER_BOX
+} from "../models";
 import {
   BOX_VALUE_PER_BYTE,
   OutputBuilder,
@@ -18,7 +41,7 @@ import {
   estimateMinBoxValue
 } from "./outputBuilder";
 import { CherryPickSelectionStrategy } from "./selector";
-import { TransactionBuilder } from "./transactionBuilder";
+import { type ConfigureCallback, type FleetPlugin, TransactionBuilder } from "./transactionBuilder";
 
 const height = 844540;
 const a1 = {
@@ -1113,6 +1136,81 @@ describe("Building", () => {
     expect(customTx.burning).toEqual({ nanoErgs: 0n, tokens: [] });
   });
 
+  describe("Minimum box value of explicit outputs", () => {
+    const input = mockUTxO({ value: SAFE_MIN_BOX_VALUE * 100n, ergoTree: a1.ergoTree });
+    const buildTo = (value: bigint, configure: ConfigureCallback = () => {}) =>
+      new TransactionBuilder(height)
+        .from(input)
+        .to([
+          new OutputBuilder(SAFE_MIN_BOX_VALUE, a2.address),
+          new OutputBuilder(value, a2.address)
+        ])
+        .sendChangeTo(a1.address)
+        .payMinFee()
+        .configure(configure)
+        .build();
+
+    // exact serialized size of the second output, when holding a value encoded in 3 bytes
+    const size = BigInt(serializeBox(buildTo(SAFE_MIN_BOX_VALUE).outputs[1]).length);
+    const minValue = size * BOX_VALUE_PER_BYTE;
+
+    it("Should throw if an output holds less than the minimum value", () => {
+      let error: unknown;
+      try {
+        buildTo(2n);
+      } catch (e) {
+        error = e;
+      }
+
+      expect(error).toBeInstanceOf(InsufficientBoxValue);
+      // 2n is encoded in a single byte, instead of 3
+      expect(error).toMatchObject({
+        index: 1,
+        value: 2n,
+        minValue: (size - 2n) * BOX_VALUE_PER_BYTE
+      });
+    });
+
+    it("Should accept the exact minimum value and reject 1 nanoERG less", () => {
+      expect(buildTo(minValue).outputs[1].value).toBe(minValue);
+      expect(() => buildTo(minValue - 1n)).toThrow(InsufficientBoxValue);
+    });
+
+    it("Should use custom valuePerByte", () => {
+      const customValue = size * 500n;
+
+      expect(() => buildTo(minValue, (s) => s.setValuePerByte(500n))).toThrow(InsufficientBoxValue);
+      expect(buildTo(customValue, (s) => s.setValuePerByte(500n)).outputs[1].value).toBe(
+        customValue
+      );
+    });
+
+    it("Should enforce the minimum value for the fee output", () => {
+      const builder = new TransactionBuilder(height)
+        .from(input)
+        .sendChangeTo(a1.address)
+        .payFee(1n);
+
+      expect(() => builder.build()).toThrow(InsufficientBoxValue);
+    });
+
+    it("Should accept estimated minimum values", () => {
+      const tx = new TransactionBuilder(height)
+        .from(input)
+        .to(new OutputBuilder(estimateMinBoxValue(), a2.address).mintToken({ amount: 100n }))
+        .sendChangeTo(a1.address)
+        .build();
+
+      expect(tx.outputs).toHaveLength(2);
+    });
+
+    it("Should allow dust outputs if explicitly configured", () => {
+      const tx = buildTo(2n, (settings) => settings.allowDustOutputs());
+
+      expect(tx.outputs[1].value).toBe(2n);
+    });
+  });
+
   it("Should enforce minimum box value for isolated ERG change boxes", () => {
     const tokenId = "1fd6e032e8476c4aa54c18c1a308dce83940e8f4a28f576440513ed7326ad489";
     const exactMinTokenChange = 40320n;
@@ -1634,6 +1732,24 @@ describe("Token burning", () => {
     }).toThrow(NotAllowedTokenBurning);
   });
 
+  it("Should report a negative output token total instead of token burning", () => {
+    const tokenId = "0cd8c9f416e5b1ca9f986a7f10a84191dfb85941619e49e53c0dc30ebf83324b";
+
+    for (const value of [SAFE_MIN_BOX_VALUE, estimateMinBoxValue()]) {
+      const builder = new TransactionBuilder(height)
+        .from(regularBoxes)
+        .to(
+          new OutputBuilder(value, a1.address)
+            .addTokens({ tokenId, amount: 10n })
+            .addTokens({ tokenId, amount: -15n })
+        )
+        .payFee(RECOMMENDED_MIN_FEE_VALUE)
+        .sendChangeTo(a2.address);
+
+      expect(() => builder.build()).toThrow(InsufficientTokenAmount);
+    }
+  });
+
   it("Should fail if trying to burn ERG", () => {
     const outputValue = 1000000000n - RECOMMENDED_MIN_FEE_VALUE;
     const builder = new TransactionBuilder(height)
@@ -1825,5 +1941,239 @@ describe("Plugins", () => {
     }
 
     expect(plugin).toBeCalledTimes(1); // should not do subsequent calls
+  });
+});
+
+describe("Lazy context extension resolution", () => {
+  const newInput = (value = 10n * SAFE_MIN_BOX_VALUE) =>
+    new ErgoUnsignedInput(mockUTxO({ value, ergoTree: regularBoxes[0].ergoTree }));
+
+  const newInputPointingTo = (output: OutputBuilder) =>
+    newInput().setContextExtension({ 0: (ctx) => SInt(ctx.outputIndex(output)) });
+
+  /** Creates outputs with distinct values, so they can be identified in the built transaction */
+  const newOutput = (offset = 0) =>
+    new OutputBuilder(SAFE_MIN_BOX_VALUE + BigInt(offset), a1.address);
+
+  const newBuilder = (...inputs: ErgoUnsignedInput[]) =>
+    new TransactionBuilder(height)
+      .from(inputs, { ensureInclusion: true })
+      .payFee(RECOMMENDED_MIN_FEE_VALUE)
+      .sendChangeTo(a2.address);
+
+  /** Reads the output pointed by a context variable of a built transaction */
+  function pointedOutput(tx: ErgoUnsignedTransaction, inputIndex = 0, key = 0) {
+    const index = decode<number>(tx.inputs[inputIndex].extension[key])?.data;
+    return tx.outputs[index as number];
+  }
+
+  it("Should resolve the index of a single output", () => {
+    const output = newOutput();
+    const input = newInput().setContextExtension({
+      0: SBool(true),
+      1: (ctx) => SInt(ctx.outputIndex(output)),
+      2: "0402"
+    });
+
+    const tx = newBuilder(input).to(output).build();
+
+    const extension = { 0: "0101", 1: SInt(0).toHex(), 2: "0402" };
+    expect(tx.inputs[0].extension).toEqual(extension);
+    expect(tx.toEIP12Object().inputs[0].extension).toEqual(extension);
+    expect(tx.toPlainObject().inputs[0].extension).toEqual(extension);
+  });
+
+  it("Should resolve the indexes of several outputs", () => {
+    const outputs = [newOutput(0), newOutput(1), newOutput(2)];
+    const input = newInput().setContextExtension({
+      0: (ctx) => SInt(ctx.outputIndex(outputs[2])),
+      1: (ctx) => SInt(ctx.outputIndex(outputs[0])),
+      2: (ctx) => SInt(ctx.outputIndex(outputs[1])).toHex() // hex is also accepted
+    });
+
+    const tx = newBuilder(input).to(outputs).build();
+
+    expect(tx.inputs[0].extension).toEqual({
+      0: SInt(2).toHex(),
+      1: SInt(0).toHex(),
+      2: SInt(1).toHex()
+    });
+  });
+
+  it("Should follow outputs inserted before the target", () => {
+    const output = newOutput(1);
+    const input = newInputPointingTo(output);
+
+    const tx = newBuilder(input)
+      .to(output)
+      .to([newOutput(2), newOutput(3)], { index: 0 })
+      .build();
+
+    expect(tx.inputs[0].extension).toEqual({ 0: SInt(2).toHex() });
+    expect(pointedOutput(tx).value).toBe(output.value);
+  });
+
+  it("Should resolve to the first position if the same output is added twice", () => {
+    const output = newOutput(1);
+    const input = newInputPointingTo(output);
+
+    const tx = newBuilder(input).to([newOutput(), output, output]).build();
+
+    expect(tx.inputs[0].extension).toEqual({ 0: SInt(1).toHex() });
+  });
+
+  it("Should work with multiple plugins", () => {
+    const plugin =
+      (input: ErgoUnsignedInput, output: OutputBuilder): FleetPlugin =>
+      ({ addInputs, addOutputs }) => {
+        addOutputs(output, { index: 0 }); // moves outputs from previous plugins
+        addInputs(
+          input.setContextExtension({ 0: SBool(true), 1: (ctx) => SInt(ctx.outputIndex(output)) })
+        );
+      };
+
+    const [outputA, outputB] = [newOutput(1), newOutput(2)];
+    const tx = newBuilder()
+      .to(newOutput())
+      .extend(plugin(newInput(), outputA))
+      .extend(plugin(newInput(), outputB))
+      .build();
+
+    expect(tx.inputs.map((input) => input.extension)).toEqual([
+      { 0: "0101", 1: SInt(1).toHex() },
+      { 0: "0101", 1: SInt(0).toHex() }
+    ]);
+    expect(pointedOutput(tx, 0, 1).value).toBe(outputA.value);
+    expect(pointedOutput(tx, 1, 1).value).toBe(outputB.value);
+  });
+
+  it("Should work with fee and change outputs", () => {
+    const output = newOutput(1);
+    const input = newInputPointingTo(output);
+
+    const tx = newBuilder(input).to([newOutput(), output]).build();
+
+    expect(tx.outputs).toHaveLength(4);
+    expect(tx.outputs[2].ergoTree).toBe(FEE_CONTRACT);
+    expect(tx.outputs[3].change).toBe(true);
+    expect(pointedOutput(tx).value).toBe(output.value);
+  });
+
+  it("Should throw if the output is not in the transaction", () => {
+    const missing = newOutput();
+    const input = newInputPointingTo(missing);
+    const builder = newBuilder(input).to(newOutput());
+
+    expect(() => builder.build()).toThrow(NotFoundError);
+    expect(() => builder.build()).toThrow("output is not present in the transaction");
+
+    // a clone is a different output
+    expect(() => builder.to(missing.clone()).build()).toThrow(NotFoundError);
+    expect(() => builder.to(missing).build()).not.toThrow();
+  });
+
+  it("Should resolve again on each build", () => {
+    const output = newOutput(1);
+    const input = newInputPointingTo(output);
+    const builder = newBuilder(input).to(output);
+
+    const first = builder.build();
+    const second = builder.to(newOutput(2), { index: 0 }).build();
+
+    expect(first.inputs[0].extension).toEqual({ 0: SInt(0).toHex() });
+    expect(second.inputs[0].extension).toEqual({ 0: SInt(1).toHex() });
+    expect(pointedOutput(first).value).toBe(output.value);
+    expect(pointedOutput(second).value).toBe(output.value);
+
+    // the input of the caller remains unresolved
+    expect(builder.inputs.at(0)).toBe(input);
+    expect(() => input.extension).toThrow(UnresolvedContextExtension);
+  });
+
+  it("Should only resolve inputs that are part of the transaction", () => {
+    const callback = vi.fn(() => SInt(0));
+    const tx = newBuilder(newInput())
+      .from(newInput().setContextExtension({ 0: callback }))
+      .to(newOutput())
+      .build();
+
+    expect(tx.inputs).toHaveLength(1);
+    expect(callback).not.toBeCalled();
+  });
+
+  it("Should resolve data inputs", () => {
+    const output = newOutput();
+    const dataInput = newInputPointingTo(output);
+
+    const tx = newBuilder(newInput()).withDataFrom(dataInput).to(output).build();
+
+    expect(tx.dataInputs[0].extension).toEqual({ 0: SInt(0).toHex() });
+  });
+
+  it("Should resolve inputs created by another copy of the package", () => {
+    const output = new otherCore.OutputBuilder(SAFE_MIN_BOX_VALUE, a1.address);
+    const input = new otherCore.ErgoUnsignedInput(
+      mockUTxO({ value: 10n * SAFE_MIN_BOX_VALUE, ergoTree: a1.ergoTree })
+    ).setContextExtension({ 0: "0402", 1: (ctx) => SInt(ctx.outputIndex(output)) });
+
+    const tx = new TransactionBuilder(height)
+      .extend(({ addInputs, addOutputs }) => {
+        // the classes are nominally different, as they have private members
+        addOutputs(output as unknown as OutputBuilder);
+        addOutputs(newOutput(), { index: 0 });
+        addInputs(input);
+      })
+      .sendChangeTo(a2.address)
+      .build();
+
+    expect(tx.inputs[0]).toBeInstanceOf(ErgoUnsignedInput);
+    expect(tx.inputs[0].extension).toEqual({ 0: "0402", 1: SInt(1).toHex() });
+  });
+
+  it("Should throw if a callback doesn't return a value", () => {
+    const input = newInput();
+    const builder = newBuilder(input).to(newOutput());
+
+    for (const value of [undefined, ""]) {
+      input.setContextExtension({ 0: "0402", 7: () => value as string });
+      expect(() => builder.build()).toThrow(
+        `The context extension callback at '7' of the input '${input.boxId}' did not return a value.`
+      );
+    }
+  });
+
+  it("Should let a contract find the output by its index", () => {
+    const contract = compile(
+      `{
+        val index = getVar[Int](0).get
+        val out = OUTPUTS(index)
+
+        sigmaProp(index == 1 && out.propositionBytes == SELF.propositionBytes && out.value == SELF.value)
+      }`
+    );
+
+    const chain = new MockChain({ height });
+    const bob = chain.newParty("bob").addBalance({ nanoergs: 10n * SAFE_MIN_BOX_VALUE });
+    const vault = chain.addParty(contract.toHex(), "vault");
+    vault.addBalance({ nanoergs: 2n * SAFE_MIN_BOX_VALUE });
+
+    const input = new ErgoUnsignedInput(vault.utxos.at(0));
+    const recreated = new OutputBuilder(input.value, contract.toHex());
+    const builder = new TransactionBuilder(height)
+      .from(bob.utxos)
+      .extend(({ addInputs, addOutputs }) => {
+        addOutputs(recreated);
+        addInputs(input.setContextExtension({ 0: (ctx) => SInt(ctx.outputIndex(recreated)) }));
+      })
+      .payFee(RECOMMENDED_MIN_FEE_VALUE)
+      .sendChangeTo(bob.address.encode());
+
+    // the contract requires the output to be at index 1
+    const rejected = builder.build().toEIP12Object();
+    expect(chain.execute(rejected, { signers: [bob], throw: false })).toBe(false);
+
+    const accepted = builder.to(newOutput(), { index: 0 }).build().toEIP12Object();
+    expect(chain.execute(accepted, { signers: [bob] })).toBe(true);
+    expect(vault.balance.nanoergs).toBe(input.value);
   });
 });

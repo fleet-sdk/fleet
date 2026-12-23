@@ -41,6 +41,13 @@ We recommend installing [ni](https://github.com/antfu/ni) to help switching betw
 
 - Use `pnpm fix` to format files according to the project guidelines.
 
+### Documentation
+
+The documentation site lives in [`docs/`](docs). Read the [Documentation Style Guide](docs/STYLE_GUIDE.md) before changing it.
+
+- If you add or change public API or behavior, update the docs in the same PR. CI fails if a public export is missing from the API reference.
+- Preview the site with `pnpm docs:dev`, and run `pnpm docs:check` and `pnpm docs:build` before you push.
+
 ### Dependencies
 
 Fleet SDK aims to be lightweight, which involves being conscious of the number of npm dependencies and their size.

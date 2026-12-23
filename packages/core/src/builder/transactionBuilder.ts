@@ -24,14 +24,19 @@ import {
   utxoDiff,
   utxoSum
 } from "@fleet-sdk/common";
+import { estimateBoxSize } from "@fleet-sdk/serializer";
 import {
+  InsufficientBoxValue,
   InsufficientInputs,
   InvalidInput,
   MalformedTransaction,
-  NotAllowedTokenBurning
+  NotAllowedTokenBurning,
+  NotFoundError
 } from "../errors";
 import { NonStandardizedMinting } from "../errors/nonStandardizedMinting";
 import { ErgoAddress, InputsCollection, OutputsCollection, TokensCollection } from "../models";
+import type { ErgoBoxCandidate } from "../models/ergoBoxCandidate";
+import type { ContextVarResolutionContext } from "../models/ergoUnsignedInput";
 import { ErgoUnsignedTransaction } from "../models/ergoUnsignedTransaction";
 import {
   type BoxValueEstimationCallback,
@@ -41,6 +46,8 @@ import {
 import { type FleetPluginContext, createPluginContext } from "./pluginContext";
 import { BoxSelector } from "./selector";
 import { TransactionBuilderSettings } from "./transactionBuilderSettings";
+
+const DUMB_TRANSACTION_ID = "00".repeat(32);
 
 type PluginListItem = { execute: FleetPlugin; pending: boolean };
 type SelectorSettings = Omit<BoxSelector<Box<bigint>>, "select">;
@@ -271,10 +278,11 @@ export class TransactionBuilder {
       }
     }
 
+    const originalOutputs = this.outputs.toArray();
     const outputs = new OutputsCollection(
-      this.outputs.toArray().map((output) => {
-        return output.clone().setCreationHeight(this.#creationHeight, { replace: false });
-      })
+      originalOutputs.map((output) =>
+        output.clone().setCreationHeight(this.#creationHeight, { replace: false })
+      )
     );
 
     if (isDefined(this.#feeAmount)) {
@@ -391,9 +399,23 @@ export class TransactionBuilder {
 
     const buildedOutputs = outputs.toArray().map((output) => output.build(inputs));
 
+    const resolutionContext: ContextVarResolutionContext = {
+      outputIndex: (output) => {
+        // clones keep the order of the originals, and fee and change are only appended after them
+        const index = originalOutputs.indexOf(output);
+        if (index === -1) {
+          throw new NotFoundError(
+            "Can't get the output index: the output is not present in the transaction."
+          );
+        }
+
+        return index;
+      }
+    };
+
     const unsignedTransaction = new ErgoUnsignedTransaction(
-      inputs,
-      this.dataInputs.toArray(),
+      inputs.map((input) => input.resolveContextExtension(resolutionContext)),
+      this.dataInputs.toArray().map((input) => input.resolveContextExtension(resolutionContext)),
       buildedOutputs,
       this
     );
@@ -418,7 +440,18 @@ export class TransactionBuilder {
       throw new NotAllowedTokenBurning();
     }
 
+    if (!this.#settings.canCreateDustOutputs) this.#ensureMinBoxValues(buildedOutputs);
+
     return unsignedTransaction;
+  }
+
+  #ensureMinBoxValues(outputs: ErgoBoxCandidate[]): void {
+    for (const [index, output] of outputs.entries()) {
+      // the id is only a placeholder: it has a fixed size, so the box size is exact
+      const size = estimateBoxSize(output.toBox(DUMB_TRANSACTION_ID, index));
+      const minValue = BigInt(size) * this.#settings.valuePerByte;
+      if (output.value < minValue) throw new InsufficientBoxValue(index, output.value, minValue);
+    }
   }
 
   #getMintingInfo(): { output: OutputBuilder; token: NewToken<bigint> } | undefined {

@@ -1,6 +1,7 @@
 import { first } from "@fleet-sdk/common";
 import {
   ErgoBox,
+  ErgoUnsignedTransaction,
   FEE_CONTRACT,
   OutputBuilder,
   RECOMMENDED_MIN_FEE_VALUE,
@@ -9,6 +10,7 @@ import {
 } from "@fleet-sdk/core";
 import { utf8 } from "@fleet-sdk/crypto";
 import { SBool, SByte, SColl } from "@fleet-sdk/serializer";
+import * as otherCore from "packages/core/src";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MockChain } from "./mockChain";
 import { NonKeyedMockChainParty } from "./party";
@@ -298,6 +300,25 @@ describe("Contract execution and chain mocking", () => {
       .toEIP12Object();
 
     expect(() => chain.execute(unsignedTransaction)).not.to.throw();
+  });
+
+  it("Should execute a transaction created by another copy of the core package", () => {
+    const chain = new MockChain();
+    const bob = chain.newParty().withBalance({ nanoergs: 1000000000n });
+    const alice = chain.newParty();
+
+    const unsignedTransaction = new otherCore.TransactionBuilder(38479)
+      .from(bob.utxos.toArray())
+      .to(new otherCore.OutputBuilder(SAFE_MIN_BOX_VALUE, alice.address.encode()))
+      .sendChangeTo(bob.address.encode())
+      .payMinFee()
+      .build();
+
+    expect(unsignedTransaction).not.toBeInstanceOf(ErgoUnsignedTransaction);
+    // the classes are nominally different, as they have private members
+    expect(chain.execute(unsignedTransaction as unknown as ErgoUnsignedTransaction)).to.be.true;
+    expect(alice.balance.nanoergs).to.be.equal(SAFE_MIN_BOX_VALUE);
+    expect(alice.utxos.at(0).transactionId).to.be.equal(unsignedTransaction.id);
   });
 
   it("Should not mutate the caller's transaction object on execution", () => {

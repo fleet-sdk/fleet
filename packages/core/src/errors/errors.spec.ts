@@ -6,6 +6,7 @@ describe("Core errors", () => {
   it.each([
     new errors.DuplicateInputError("id"),
     new errors.DuplicateInputSelectionError(),
+    new errors.InsufficientBoxValue(0, 1n, 2n),
     new errors.InsufficientInputs({ nanoErgs: 1n }),
     new errors.InsufficientTokenAmount(),
     new errors.InvalidAddress("address"),
@@ -17,6 +18,7 @@ describe("Core errors", () => {
     new errors.NotFoundError(),
     new errors.UndefinedCreationHeight(),
     new errors.UndefinedMintingContext(),
+    new errors.UnresolvedContextExtension("id", ["0"]),
     new errors.NonStandardizedMinting()
   ])("Should extend FleetError and be named after its class: $name", (error) => {
     expect(error).toBeInstanceOf(FleetError);

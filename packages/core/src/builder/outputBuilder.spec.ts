@@ -3,6 +3,7 @@ import { SBool, SInt, estimateBoxSize } from "@fleet-sdk/serializer";
 import { regularBoxes } from "_test-vectors";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  InsufficientTokenAmount,
   InvalidRegistersPacking,
   UndefinedCreationHeight,
   UndefinedMintingContext
@@ -628,6 +629,33 @@ describe("Building", () => {
     expect(candidate.assets).to.deep.equal([{ tokenId: tokenA, amount: 50n }]);
   });
 
+  it("Should subtract tokens when adding negative amounts", () => {
+    const output = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height)
+      .addTokens([
+        { tokenId: tokenA, amount: 10n },
+        { tokenId: tokenB, amount: 10n }
+      ])
+      .addTokens([
+        { tokenId: tokenA, amount: -4n },
+        { tokenId: tokenB, amount: -10n }
+      ]);
+
+    expect(output.build().assets).toEqual([{ tokenId: tokenA, amount: 6n }]);
+  });
+
+  it("Should fail on build if a token total is negative", () => {
+    const output = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height)
+      .addTokens({ tokenId: tokenA, amount: 10n })
+      .addTokens({ tokenId: tokenA, amount: -15n });
+
+    expect(() => output.build()).toThrow(InsufficientTokenAmount);
+    expect(() => output.build()).toThrow(`Token '${tokenA}' has a negative amount`);
+
+    // the total is only checked on build, so it can still be brought back
+    output.addTokens({ tokenId: tokenA, amount: 6n });
+    expect(output.build().assets).toEqual([{ tokenId: tokenA, amount: 1n }]);
+  });
+
   it("Should reject non-positive minted token amount and filter zero ordinary tokens when minting", () => {
     for (const amount of [0n, -5n]) {
       const output = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height);
@@ -674,13 +702,25 @@ describe("Building", () => {
     expect(candidate.assets).toEqual([{ tokenId: regularBoxes[0].boxId, amount: 100n }]);
   });
 
-  it("Should estimate size when creation height is zero and fail when undefined", () => {
+  it("Should estimate size when creation height is zero", () => {
     const outputAtGenesis = new OutputBuilder(estimateMinBoxValue(), address, 0);
     expect(outputAtGenesis.estimateSize()).toBe(77);
     expect(outputAtGenesis.value).toBe(27720n);
+  });
 
-    const outputWithoutHeight = new OutputBuilder(estimateMinBoxValue(), address);
-    expect(() => outputWithoutHeight.estimateSize()).toThrow("Creation height must be set");
+  it("Should assume the largest creation height on estimation when undefined", () => {
+    const output = new OutputBuilder(estimateMinBoxValue(), address);
+    expect(output.estimateSize()).toBe(81);
+    expect(output.value).toBe(29160n);
+    expect(output.creationHeight).toBeUndefined(); // estimating must not set the height
+    expect(() => output.build()).toThrow(UndefinedCreationHeight);
+
+    const maxHeight = new OutputBuilder(estimateMinBoxValue(), address, 0x7fffffff);
+    expect(output.estimateSize()).toBe(maxHeight.estimateSize());
+
+    // the actual height is used as soon as it's known
+    output.setCreationHeight(height);
+    expect(output.value).toBe(28440n);
   });
 
   it("Should clone output builder without sharing mutable state", () => {

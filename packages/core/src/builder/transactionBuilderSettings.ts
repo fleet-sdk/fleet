@@ -7,6 +7,7 @@ export class TransactionBuilderSettings {
   private _allowTokenBurning: boolean;
   private _allowTokenBurningFromPlugins: boolean;
   private _isolateErgOnChange: boolean;
+  private _allowDustOutputs: boolean;
   private _valuePerByte: bigint;
 
   constructor() {
@@ -14,6 +15,7 @@ export class TransactionBuilderSettings {
     this._allowTokenBurning = false;
     this._allowTokenBurningFromPlugins = false;
     this._isolateErgOnChange = false;
+    this._allowDustOutputs = false;
     this._valuePerByte = BOX_VALUE_PER_BYTE;
   }
 
@@ -31,6 +33,10 @@ export class TransactionBuilderSettings {
 
   public get shouldIsolateErgOnChange(): boolean {
     return this._isolateErgOnChange;
+  }
+
+  public get canCreateDustOutputs(): boolean {
+    return this._allowDustOutputs;
   }
 
   public get valuePerByte(): bigint {
@@ -82,7 +88,17 @@ export class TransactionBuilderSettings {
   }
 
   /**
-   * Define minimum nanoERG value per byte for change boxes
+   * Allows or denies outputs holding less than the minimum box value. Nodes reject
+   * transactions with such outputs. Change boxes always hold the minimum value.
+   */
+  public allowDustOutputs(allow = true): TransactionBuilderSettings {
+    this._allowDustOutputs = allow;
+
+    return this;
+  }
+
+  /**
+   * Define minimum nanoERG value per byte for all outputs, including change and fee
    */
   public setValuePerByte(valuePerByte: Amount | number): TransactionBuilderSettings {
     this._valuePerByte = ensureBigInt(valuePerByte);

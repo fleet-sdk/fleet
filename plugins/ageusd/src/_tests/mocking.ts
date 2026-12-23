@@ -17,7 +17,7 @@ export function mockOracleBox(rate: bigint): OracleBox {
     additionalRegisters: {
       R4: SLong(rate).toHex()
     }
-  }) as OracleBox;
+  });
 }
 
 export function mockBankBox(
@@ -54,5 +54,5 @@ export function mockBankBox(
       R4: SLong(args.circulatingStableCoin).toHex(),
       R5: SLong(args.circulatingReserveCoin).toHex()
     }
-  }) as AgeUSDBankBox;
+  });
 }

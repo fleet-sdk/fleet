@@ -54,8 +54,8 @@ describe("VLQ encoding/decoding", () => {
     }).toThrow(RangeError);
   });
 
-  it("Should decode empty Buffer to 0", () => {
-    expect(readVLQ(new SigmaByteReader(Uint8Array.from([])))).toEqual(0);
+  it("Should fail trying to decode an empty Buffer", () => {
+    expect(() => readVLQ(new SigmaByteReader(Uint8Array.from([])))).toThrow(RangeError);
   });
 
   it("Should estimate the byte size of numbers", () => {
@@ -154,8 +154,8 @@ describe("Big VLQ encoding/decoding", () => {
     }).toThrow(RangeError);
   });
 
-  it("Should decode empty Buffer to 0", () => {
-    expect(readBigVLQ(new SigmaByteReader(Uint8Array.from([])))).toEqual(0n);
+  it("Should fail trying to decode an empty Buffer", () => {
+    expect(() => readBigVLQ(new SigmaByteReader(Uint8Array.from([])))).toThrow(RangeError);
   });
 
   test.each(testVectors)("Should estimate the byte size of numbers", (tv) => {

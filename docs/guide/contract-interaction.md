@@ -28,12 +28,12 @@ Contract boxes come from a [blockchain provider](/guide/blockchain-providers) ra
 
 ```ts
 import { ErgoAddress, OutputBuilder, TransactionBuilder } from "@fleet-sdk/core";
-import { decode } from "@fleet-sdk/serializer";
+import { SByte, SColl, SLong, decodeAs } from "@fleet-sdk/serializer";
 
 const [fundraiser, ...walletBoxes] = inputs;
-const goal = decode<bigint>(fundraiser.additionalRegisters.R4)?.data ?? 0n;
-const beneficiary = decode<Uint8Array>(fundraiser.additionalRegisters.R5)?.data;
-if (!beneficiary) throw new Error("Not a fundraiser box");
+const goal = decodeAs(fundraiser.additionalRegisters.R4, SLong)?.data;
+const beneficiary = decodeAs(fundraiser.additionalRegisters.R5, SColl(SByte))?.data;
+if (goal === undefined || !beneficiary) throw new Error("Not a fundraiser box");
 
 const transaction = new TransactionBuilder(height)
   .from(fundraiser, { ensureInclusion: true })
@@ -89,6 +89,37 @@ new TransactionBuilder(height)
 Keys are context variable IDs (`0`–`255`), and values are Sigma constants, the same kind you put in [registers](/guide/registers). Calling `setContextExtension()` again merges new variables with existing ones.
 
 Context extensions are part of the serialized transaction, so they're covered by the transaction ID and by the bytes the signer signs. Set them before calling `build()`: the built transaction keeps its own copy of each input, so changing an input afterwards has no effect on it.
+
+### Pointing at an Output
+
+A hardcoded output index becomes wrong if an output is later inserted before the one it points at. Instead of a constant, pass a callback that asks for the index of the output:
+
+```ts
+import { ErgoUnsignedInput } from "@fleet-sdk/core";
+import { SInt } from "@fleet-sdk/serializer";
+
+const [swapBox, ...walletInputs] = inputs;
+
+const payment = new OutputBuilder(5_000_000_000n, "9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783j");
+const swapInput = new ErgoUnsignedInput(swapBox).setContextExtension({
+  0: (ctx) => SInt(ctx.outputIndex(payment)) // [!code highlight]
+});
+
+const transaction = new TransactionBuilder(height)
+  .from(swapInput, { ensureInclusion: true })
+  .and.from(walletInputs)
+  .to(payment)
+  .to(new OutputBuilder(1_000_000n, changeAddress), { index: 0 }) // moves the payment to index 1
+  .sendChangeTo(changeAddress)
+  .payMinFee()
+  .build();
+
+transaction.inputs[0].extension; // { 0: "0402" }, which is SInt(1)
+```
+
+`build()` calls the callbacks when the order of the outputs is final, including the fee and change. `outputIndex()` takes the same `OutputBuilder` instance you added to the transaction, not a clone, and throws `NotFoundError` if it isn't there.
+
+Callbacks stay on your input, so building again resolves them again. Until then they have no value: reading `extension` or serializing `swapInput` itself throws `UnresolvedContextExtension`. Read the inputs of the built transaction instead.
 
 ## Caveats
 

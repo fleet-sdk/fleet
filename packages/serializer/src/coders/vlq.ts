@@ -46,10 +46,6 @@ export function writeVLQ(writer: SigmaByteWriter, value: number): SigmaByteWrite
  * @returns Unsigned integer value
  */
 export function readVLQ(reader: SigmaByteReader): number {
-  if (reader.isEmpty) {
-    return 0;
-  }
-
   let value = 0;
   let shift = 0;
   let lower7bits = 0;
@@ -103,8 +99,6 @@ export function writeBigVLQ(writer: SigmaByteWriter, value: bigint): SigmaByteWr
  * @returns Unsigned integer value
  */
 export function readBigVLQ(reader: SigmaByteReader): bigint {
-  if (reader.isEmpty) return _0n;
-
   let value = _0n;
   let shift = _0n;
   let lower7bits: bigint;

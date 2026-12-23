@@ -1,5 +1,6 @@
 export * from "./duplicateInputError";
 export * from "./duplicateInputSelectionError";
+export * from "./insufficientBoxValue";
 export * from "./insufficientInputs";
 export * from "./insufficientTokenAmount";
 export * from "./invalidAddress";
@@ -12,3 +13,4 @@ export * from "./notAllowedTokenBurning";
 export * from "./notFoundError";
 export * from "./undefinedCreationHeight";
 export * from "./undefinedMintingContext";
+export * from "./unresolvedContextExtension";
