@@ -24,5 +24,7 @@
     }
   },
   "compileOnSave": false,
-  "exclude": ["**/node_modules", "**/dist"]
+  "files": ["docs/.vitepress/scripts/check.ts", "docs/.vitepress/scripts/llms.ts"],
+  "include": ["**/*"],
+  "exclude": ["**/node_modules", "**/dist", "docs"]
 }

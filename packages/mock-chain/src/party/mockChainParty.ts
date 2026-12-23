@@ -65,7 +65,7 @@ export abstract class MockChainParty {
     return { nanoergs: summary.nanoErgs, tokens: summary.tokens };
   }
 
-  addUTxOs(utxos: MockUTxOInput): MockChainParty {
+  addUTxOs(utxos: MockUTxOInput): this {
     this._utxos.add(utxos);
 
     // Ensure the party is registered in the chain
@@ -81,11 +81,11 @@ export abstract class MockChainParty {
    * @param utxos
    * @returns
    */
-  withUTxOs(utxos: MockUTxOInput): MockChainParty {
+  withUTxOs(utxos: MockUTxOInput): this {
     return this.addUTxOs(utxos);
   }
 
-  addBalance(balance: AddBalance, additionalRegisters?: NonMandatoryRegisters): MockChainParty {
+  addBalance(balance: AddBalance, additionalRegisters?: NonMandatoryRegisters): this {
     this.addUTxOs({
       value: balance.nanoergs || SAFE_MIN_BOX_VALUE,
       assets: balance.tokens || [],
@@ -102,7 +102,7 @@ export abstract class MockChainParty {
    * @param utxos
    * @returns
    */
-  withBalance(balance: AddBalance, additionalRegisters?: NonMandatoryRegisters): MockChainParty {
+  withBalance(balance: AddBalance, additionalRegisters?: NonMandatoryRegisters): this {
     return this.addBalance(balance, additionalRegisters);
   }
 

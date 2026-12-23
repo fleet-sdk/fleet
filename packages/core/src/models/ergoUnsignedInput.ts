@@ -44,7 +44,7 @@ export class ErgoUnsignedInput<
   }
 
   /**
-   * @deprecated use `setContextExtension` instead.
+   * @deprecated use `setContextExtension` instead. It will be removed in v1.0.0.
    */
   setContextVars(extension: ContextExtensionInput): ErgoUnsignedInput {
     return this.setContextExtension(extension);

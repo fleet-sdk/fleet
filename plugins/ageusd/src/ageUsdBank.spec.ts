@@ -4,6 +4,7 @@ import { SBool, parse } from "@fleet-sdk/serializer";
 import { describe, expect, it, test } from "vitest";
 import { mockBankBox, mockOracleBox } from "./_tests/mocking";
 import { AgeUSDBank } from "./ageUsdBank";
+import { SigmaUSDBank } from "./sigmaUsdBank";
 import { type AgeUSDBankParameters, SIGMA_USD_PARAMETERS } from "./sigmaUsdParameters";
 
 describe("Bank construction", () => {
@@ -40,6 +41,16 @@ describe("Bank construction", () => {
     const customOracleBank = new AgeUSDBank(_bankBox, _oracleBox, customOracle);
 
     expect(customOracleBank.oracleRate).to.be.equal(210526315n);
+  });
+
+  it("Should construct SigmaUSDBank from untyped boxes", () => {
+    const bankBox: Box<Amount> = _bankBox;
+    const oracleBox: Box<Amount> = _oracleBox;
+    const bank = new SigmaUSDBank(bankBox, oracleBox);
+
+    expect(bank.params).toBe(SIGMA_USD_PARAMETERS);
+    expect(bank.bankBox).toEqual(_bankBox);
+    expect(() => new SigmaUSDBank(oracleBox, oracleBox)).toThrow("Invalid bank box.");
   });
 
   it("Should set percentage based UI fee parameters", () => {

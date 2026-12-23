@@ -130,11 +130,11 @@ export class ErgoHDKey {
    * @param encodedKey
    */
   static fromExtendedKey(encodedKey: string): ErgoHDKey;
-  /** @deprecated use the default constructor instead */
+  /** @deprecated use the default constructor instead. It will be removed in v1.0.0. */
   static fromExtendedKey(options: PrivateKeyOptions): ErgoHDKey;
-  /** @deprecated use the default constructor instead */
+  /** @deprecated use the default constructor instead. It will be removed in v1.0.0. */
   static fromExtendedKey(options: PublicKeyOptions): ErgoHDKey;
-  /** @deprecated use the default constructor instead */
+  /** @deprecated use the default constructor instead. It will be removed in v1.0.0. */
   static fromExtendedKey(keyOrOptions: string | PrivateKeyOptions | PublicKeyOptions): ErgoHDKey {
     if (typeof keyOrOptions !== "string") {
       return new ErgoHDKey(keyOrOptions);

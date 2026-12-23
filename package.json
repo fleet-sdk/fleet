@@ -22,6 +22,10 @@
     "cov:check": "vitest run --coverage",
     "cov:open": "vitest run --coverage ; open-cli coverage/index.html",
     "bench": "vitest bench",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "docs:check": "node docs/.vitepress/scripts/check.ts",
     "snapshot:version": "changeset version --snapshot snapshot",
     "snapshot:publish": "pnpm clear && pnpm -r build && changeset publish --no-git-tag --tag snapshot"
   },
@@ -43,6 +47,7 @@
     "tsdown": "^0.23.11",
     "type-fest": "^6.0.3",
     "typescript": "^7.1.2",
+    "vitepress": "2.0.0-alpha.20",
     "vitest": "^4.1.12"
   },
   "engines": {

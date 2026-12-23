@@ -1,7 +1,7 @@
-import { some } from "@fleet-sdk/common";
+import { FleetError, some } from "@fleet-sdk/common";
 import type { SelectionTarget } from "../builder/selector/boxSelector";
 
-export class InsufficientInputs extends Error {
+export class InsufficientInputs extends FleetError {
   readonly unreached: SelectionTarget;
 
   constructor(unreached: SelectionTarget) {

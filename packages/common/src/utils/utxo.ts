@@ -257,11 +257,10 @@ export type BoxAmounts = {
  * Ensures that the value and asset amounts of a given box are represented as BigInts.
  * @returns A new box object with BigInt representation for the value and asset amounts.
  */
-export function ensureUTxOBigInt(box: Box<Amount>): Box<bigint>;
-export function ensureUTxOBigInt(candidate: BoxCandidate<Amount>): BoxCandidate<bigint>;
-export function ensureUTxOBigInt(
-  box: Box<Amount> | BoxCandidate<Amount>
-): BoxCandidate<bigint> | Box<bigint> {
+export function ensureUTxOBigInt<T extends BoxCandidate<Amount>>(
+  box: T
+): [T] extends [Box<Amount>] ? Box<bigint> : BoxCandidate<bigint>;
+export function ensureUTxOBigInt(box: BoxCandidate<Amount>): BoxCandidate<bigint> {
   return {
     ...box,
     value: ensureBigInt(box.value),

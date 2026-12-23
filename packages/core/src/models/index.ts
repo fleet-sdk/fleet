@@ -6,3 +6,5 @@ export * from "./collections";
 export * from "./ergoTree";
 export * from "./ergoMessage";
 export { validateAddress } from "./utils";
+export type { ErgoBoxCandidate } from "./ergoBoxCandidate";
+export type { ErgoUnsignedTransactionChain } from "./ergoUnsignedTransactionChain";

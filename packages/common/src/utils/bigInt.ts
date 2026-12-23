@@ -43,6 +43,9 @@ type ParsingOptions = {
  * undecimalize("129.8379183", { decimals: 9 }) // 129837918300n
  * undecimalize("1", { decimals: 2 }) // 100n
  * undecimalize("1", 2) // 100n
+ *
+ * @deprecated Use a decimal library, such as `bignumber.js`, instead. It strips invalid characters
+ * instead of rejecting them, which can return wrong amounts. It will be removed in v1.0.0.
  */
 export function undecimalize(input: string, options?: ParsingOptions | number): bigint {
   if (!input) return _0n;
@@ -105,6 +108,8 @@ type FormattingOptions = {
  * @example
  * decimalize(129837918300n, { decimals: 9 }) // "129.8379183"
  * decimalize(100n, { decimals: 2 }) // "1"
+ *
+ * @deprecated Use a decimal library, such as `bignumber.js`, instead. It will be removed in v1.0.0.
  */
 export function decimalize(value: Amount, options?: FormattingOptions | number): string {
   value = ensureBigInt(value);

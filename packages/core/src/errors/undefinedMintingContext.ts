@@ -1,5 +1,9 @@
-export class UndefinedMintingContext extends Error {
+import { FleetError } from "@fleet-sdk/common";
+
+export class UndefinedMintingContext extends FleetError {
   constructor() {
-    super("Creation Height is undefined.");
+    super(
+      "Minting context is undefined. Transaction's inputs must be included in order to determine minting token id."
+    );
   }
 }

@@ -1,7 +1,10 @@
 import { first } from "@fleet-sdk/common";
+import { ErgoTree } from "@fleet-sdk/core";
+import { hex } from "@fleet-sdk/crypto";
 import { babelBoxes, regularBoxes } from "_test-vectors";
 import { describe, expect, it } from "vitest";
 import { babelContractTestVectors } from "./_test-vectors/babelContractsVectors";
+import { BABEL_FEE_CONTRACT_TEMPLATE } from "./constants";
 import {
   buildBabelContract,
   extractTokenIdFromBabelContract,
@@ -20,6 +23,15 @@ describe("getTokenPrice()", () => {
       expect(() => {
         getTokenPrice(regularBox);
       }).toThrow();
+    }
+  });
+});
+
+describe("BABEL_FEE_CONTRACT_TEMPLATE", () => {
+  it("Should match the template of every Babel contract", () => {
+    for (const tv of babelContractTestVectors) {
+      const { template } = new ErgoTree(tv.ergoTree);
+      expect(hex.encode(template)).toBe(BABEL_FEE_CONTRACT_TEMPLATE);
     }
   });
 });
