@@ -1,4 +1,4 @@
-import { isEmpty } from "@fleet-sdk/common";
+import { type SignedTransaction, isEmpty } from "@fleet-sdk/common";
 import { blake2b256, hex } from "@fleet-sdk/crypto";
 import { describe, expect, it, test } from "vitest";
 import { unsizedTreeTransactionVectors } from "../_test-vectors/ergoTreeVectors";
@@ -152,7 +152,7 @@ describe("Transaction serializer", () => {
           spendingProof: { proofBytes: "", extension: { "0": "0402" } }
         }
       ]
-    };
+    } as SignedTransaction;
 
     const deserialized = deserializeTransaction(serializeTransaction(mixedTx).toBytes());
     expect(deserialized.inputs).toEqual(mixedTx.inputs);

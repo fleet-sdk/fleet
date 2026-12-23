@@ -15,6 +15,7 @@
     "fix:lint": "oxlint --fix",
     "test:lint": "oxlint",
     "test:format": "oxfmt --check",
+    "test:types": "tsc --noEmit",
     "test:unit": "vitest run --no-coverage --environment=node",
     "test:unit-browser": "vitest run --no-coverage --environment=happy-dom",
     "test:unit-edge": "vitest run --no-coverage --environment=edge-runtime",

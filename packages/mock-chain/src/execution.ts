@@ -27,6 +27,8 @@ export const BLOCKCHAIN_PARAMETERS: BlockchainParameters = {
   dataInputCost: 100,
   outputCost: 197,
   maxBlockCost: 8001091,
+  softForkStartingHeight: undefined,
+  softForkVotesCollected: undefined,
   blockVersion: 3
 };
 

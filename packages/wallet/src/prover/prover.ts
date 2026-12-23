@@ -6,6 +6,7 @@ import {
   type EIP12UnsignedTransaction,
   type SignedInput,
   type SignedTransaction,
+  type UnsignedTransaction as PlainUnsignedTransaction,
   isHex,
   some
 } from "@fleet-sdk/common";
@@ -23,6 +24,7 @@ export type Message =
   | SignedTransaction
   | ErgoUnsignedTransaction
   | UnsignedTransaction
+  | PlainUnsignedTransaction
   | ErgoMessage
   | ByteInput
   | Base58String;
