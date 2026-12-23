@@ -160,7 +160,7 @@ describe("ergo-graphql provider", () => {
       vi.spyOn(global, "fetch").mockResolvedValueOnce(resolve(mockedData));
 
       await expect(
-        // biome-ignore lint/suspicious/noExplicitAny: <explanation>
+        // oxlint-disable-next-line typescript/no-explicit-any
         async () => await _client.getBoxes({ where: undefined } as any)
       ).rejects.toThrowError("Cannot fetch unspent boxes without a where clause.");
     });

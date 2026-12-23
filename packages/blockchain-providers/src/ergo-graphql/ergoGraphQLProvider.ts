@@ -503,12 +503,12 @@ function mapUnconfirmedTransaction<T>(
     timestamp: Number(tx.timestamp),
     inputs: tx.inputs.map((i) => ({
       spendingProof: {
-        // biome-ignore lint/style/noNonNullAssertion: bad type declarations at '@ergo-graphql/type'
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- bad type declarations at '@ergo-graphql/type'
         extension: i.extension!,
-        // biome-ignore lint/style/noNonNullAssertion: bad type declarations at '@ergo-graphql/type'
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- bad type declarations at '@ergo-graphql/type'
         proofBytes: i.proofBytes!
       },
-      // biome-ignore lint/style/noNonNullAssertion: bad type declarations at '@ergo-graphql/type'
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- bad type declarations at '@ergo-graphql/type'
       ...mapBox(i.box!, mapper)
     })),
     dataInputs: tx.dataInputs.map((di) => ({ boxId: di.boxId })),
@@ -526,12 +526,12 @@ function mapConfirmedTransaction<T>(
     timestamp: Number(tx.timestamp),
     inputs: tx.inputs.map((i) => ({
       spendingProof: {
-        // biome-ignore lint/style/noNonNullAssertion: bad type declarations at '@ergo-graphql/type'
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- bad type declarations at '@ergo-graphql/type'
         extension: i.extension!,
-        // biome-ignore lint/style/noNonNullAssertion: bad type declarations at '@ergo-graphql/type'
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- bad type declarations at '@ergo-graphql/type'
         proofBytes: i.proofBytes!
       },
-      // biome-ignore lint/style/noNonNullAssertion: bad type declarations at '@ergo-graphql/type'
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- bad type declarations at '@ergo-graphql/type'
       ...mapBox(i.box!, mapper)
     })),
     dataInputs: tx.dataInputs.map((di) => ({ boxId: di.boxId })),

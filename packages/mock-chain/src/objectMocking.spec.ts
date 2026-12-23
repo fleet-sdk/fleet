@@ -138,3 +138,22 @@ describe("mockBlockchainStateContext()", () => {
     }
   });
 });
+
+describe("mockBlockchainStateContext()", () => {
+  it("Should mock state roots with all AVL tree operations enabled", () => {
+    const context = mockBlockchainStateContext();
+    const digest = mockHeaders(1)[0].stateRoot;
+
+    expect(context.previousStateDigest).to.be.equal(digest);
+    expect(context.sigmaLastHeaders).to.have.length(10);
+
+    for (const { stateRoot } of context.sigmaLastHeaders) {
+      expect(stateRoot.digest).to.be.equal(digest);
+      expect(stateRoot.insertAllowed).to.be.true;
+      expect(stateRoot.updateAllowed).to.be.true;
+      expect(stateRoot.removeAllowed).to.be.true;
+      expect(stateRoot.keyLength).to.be.equal(32);
+      expect(stateRoot.valueLengthOpt).to.be.undefined;
+    }
+  });
+});

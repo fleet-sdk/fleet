@@ -25,7 +25,6 @@ export type AssetMetadata = {
   decimals?: number;
 };
 
-// eslint-disable-next-line @typescript-eslint/ban-types
 export type AssetMetadataMap = Map<"nanoerg" | (string & {}), AssetMetadata>;
 
 export type NonKeyedMockChainPartyOptions = {
@@ -205,6 +204,8 @@ export class MockChain {
       unsignedTransaction instanceof ErgoUnsignedTransaction
         ? unsignedTransaction.id
         : hex.encode(blake2b256(serializeTransaction(txObject).toBytes()));
+    // distribute newly created boxes: splicing the transaction's own array
+    // would mutate the caller's transaction object
     const createdOutputs = outputs.map((output, index) =>
       mockUTxO({ ...ensureUTxOBigInt(output), transactionId, index })
     );
@@ -258,7 +259,7 @@ export class MockChain {
 }
 
 function log(str: string) {
-  // biome-ignore lint/suspicious/noConsoleLog: for debugging purposes
+  // oxlint-disable-next-line no-console -- for debugging purposes
   console.log(str);
 }
 
