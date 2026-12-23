@@ -1,11 +1,4 @@
-import {
-  FEE_CONTRACT,
-  byteSizeOf,
-  ensureBigInt,
-  ergoTreeHeaderFlags,
-  isDefined,
-  isUndefined
-} from "@fleet-sdk/common";
+import { byteSizeOf, ensureBigInt, isDefined, isUndefined } from "@fleet-sdk/common";
 import type {
   Amount,
   Box,
@@ -13,17 +6,13 @@ import type {
   NonMandatoryRegisters,
   TokenAmount
 } from "@fleet-sdk/common";
-import { blake2b256, hex, validateEcPoint } from "@fleet-sdk/crypto";
+import { blake2b256, hex } from "@fleet-sdk/crypto";
 import { SigmaByteReader, SigmaByteWriter, estimateVLQSize } from "../coders";
 import { SConstant } from "../sigmaConstant";
 import type { ByteInput } from "../types/constructors";
+import { readErgoTree } from "./ergoTreeSerializer";
 
 const MAX_UINT16_VALUE = 65535;
-
-const FEE_CONTRACT_BYTES = hex.decode(FEE_CONTRACT);
-const P2PK_CONTRACT_PREFIX = hex.decode("0008cd");
-const COMPRESSED_PK_LENGTH = 33;
-const P2PK_CONTRACT_LENGTH = P2PK_CONTRACT_PREFIX.length + COMPRESSED_PK_LENGTH;
 
 export function serializeBox(
   box: Box<Amount> | BoxCandidate<Amount>,
@@ -226,35 +215,6 @@ export function deserializeBox(
 
   box.boxId = hex.encode(blake2b256(reader.bytes.subarray(begin, reader.cursor)));
   return box;
-}
-
-function readErgoTree(reader: SigmaByteReader): Uint8Array {
-  // handles miner fee contract
-  if (reader.match(FEE_CONTRACT_BYTES)) {
-    return reader.readBytes(FEE_CONTRACT_BYTES.length);
-  }
-
-  // handles P2PK contracts
-  if (
-    reader.match(P2PK_CONTRACT_PREFIX) &&
-    validateEcPoint(reader.peek(COMPRESSED_PK_LENGTH, P2PK_CONTRACT_PREFIX.length))
-  ) {
-    return reader.readBytes(P2PK_CONTRACT_LENGTH);
-  }
-
-  // handles contracts with the size flag enabled
-  const header = reader.readByte();
-  const hasSize = (header & ergoTreeHeaderFlags.sizeInclusion) !== 0;
-  if (!hasSize) {
-    throw new Error("ErgoTree parsing without the size flag is not supported.");
-  }
-
-  const size = reader.readUInt();
-  return new SigmaByteWriter(1 + 4 + size) // header + vlq size + body
-    .write(header)
-    .writeUInt(size)
-    .writeBytes(reader.readBytes(size))
-    .toBytes();
 }
 
 function readTokens(reader: SigmaByteReader, tokenIds?: string[]): TokenAmount<bigint>[] {

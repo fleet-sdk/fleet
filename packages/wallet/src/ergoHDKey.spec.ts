@@ -228,3 +228,54 @@ describe("Key derivation", () => {
     }
   });
 });
+
+it("owns key and chain-code buffers", () => {
+  const secret = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+  const chainCode = new Uint8Array(32).fill(7);
+  const key = new ErgoHDKey({ privateKey: secret, chainCode });
+  const address = key.address.encode();
+  const pub = key.publicKey;
+  key.publicKey.fill(0);
+  key.chainCode?.fill(0);
+  key.privateKey?.fill(0);
+  expect(key.publicKey).toEqual(pub);
+  expect(key.address.encode()).toBe(address);
+  expect(key.privateKey).toEqual(secret);
+  expect(key.chainCode).toEqual(chainCode);
+  key.wipePrivateData();
+  expect(key.hasPrivateKey()).toBe(false);
+  expect(secret[0]).toBe(1);
+});
+
+it("round-trips both testnet key versions and preserves child versions", () => {
+  const key = ErgoHDKey.fromMasterSeed(new Uint8Array(32).fill(7), "");
+  for (const [encoded, version] of [
+    [key.extendedPublicKey, 0x043587cf],
+    [key.extendedPrivateKey, 0x04358394]
+  ] as const) {
+    const bytes = base58check.decode(encoded);
+    new DataView(bytes.buffer, bytes.byteOffset).setUint32(0, version);
+    const testnet = base58check.encode(bytes);
+    for (const input of [testnet, hex.encode(bytes)]) {
+      const imported = ErgoHDKey.fromExtendedKey(input);
+      expect(imported.publicKey).toEqual(key.publicKey);
+      expect(
+        imported.hasPrivateKey() ? imported.extendedPrivateKey : imported.extendedPublicKey
+      ).toBe(testnet);
+      expect(imported.deriveChild(0).extendedPublicKey.startsWith("tpub")).toBe(true);
+      expect(imported.derive("m/0").extendedPublicKey.startsWith("tpub")).toBe(true);
+      if (imported.hasPrivateKey()) {
+        expect(imported.deriveChild(0).extendedPrivateKey.startsWith("tprv")).toBe(true);
+      }
+    }
+  }
+});
+
+it("rejects extended keys with invalid decoded byte length", () => {
+  expect(() => ErgoHDKey.fromExtendedKey("deadbeef")).toThrow(
+    new RangeError("Invalid extended key length.")
+  );
+  expect(() => ErgoHDKey.fromExtendedKey(base58check.encode(new Uint8Array(10)))).toThrow(
+    new RangeError("Invalid extended key length.")
+  );
+});

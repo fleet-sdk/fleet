@@ -102,15 +102,97 @@ describe("ErgoBox serialization", () => {
     expect(deserialized.boxId).toEqual(boxId);
   });
 
-  it("Should fail to parse box without the size flag for a unknown contract", () => {
+  it("Should parse box without the size flag", () => {
     const box = mockUTxO({
       ergoTree:
         "1014040004000e208c27dd9d8a35aac1e3167d58858c0a8b4059b277da790552e37eba22df9b903504000400040204020101040205a0c21e040204080500040c040204a0c21e0402050a05c8010402d806d601b2a5730000d602b5db6501fed9010263ed93e4c67202050ec5a7938cb2db63087202730100017302d603b17202d604e4c6b272027303000605d605d90105049590720573047204e4c6b272029972057305000605d606b07202860273067307d901063c400163d803d6088c720601d6098c720801d60a8c72060286029a72097308ededed8c72080293c2b2a5720900d0cde4c6720a040792c1b2a5720900730992da720501997209730ae4c6720a0605ea02d1ededededededed93cbc27201e4c6a7060e927203730b93db63087201db6308a793e4c6720104059db07202730cd9010741639a8c720701e4c68c72070206057e72030593e4c6720105049ae4c6a70504730d92c1720199c1a77e9c9a7203730e730f058c72060292da720501998c72060173109972049d9c720473117312b2ad7202d9010763cde4c672070407e4c6b2a5731300040400"
     });
 
-    expect(() => deserializeBox(serializeBox(box).toBytes())).toThrow(
-      "ErgoTree parsing without the size flag is not supported."
+    const serialized = serializeBox(box).toBytes();
+    const deserialized = deserializeBox(serialized);
+
+    expect(deserialized.ergoTree).toBe(box.ergoTree);
+    expect(deserialized.value).toBe(BigInt(box.value));
+    expect(deserialized.creationHeight).toBe(box.creationHeight);
+    expect(deserialized.boxId).toBe(hex.encode(blake2b256(serialized)));
+  });
+});
+
+describe("ErgoBox: Coll item-type parse-time rejection", () => {
+  // SANTA vectors: vectors/wire/v5/authored/Box.stypeToRType_sites.json
+  // (santa repo, commit 990350f7a4023462d006391e6dfda74f9b2ba728)
+
+  // stypetortype-r4-collint-v0#0 — JVM: accepted (control)
+  const COLL_INT_BOX =
+    "c0843d0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817980000011000000000000000000000000000000000000000000000000000000000000000000000";
+  // stypetortype-r4-collt-v0#1 — JVM: errored
+  const COLL_T_BOX =
+    "c0843d0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817980000010c67015400000000000000000000000000000000000000000000000000000000000000000000";
+  // stypetortype-r4-collcollt-v0#2 — JVM: errored
+  const COLL_COLL_T_BOX =
+    "c0843d0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817980000010c0c67015400000000000000000000000000000000000000000000000000000000000000000000";
+  // stypetortype-r4-colloptt-v0#3 — JVM: errored
+  const COLL_OPTION_T_BOX =
+    "c0843d0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817980000010c2467015400000000000000000000000000000000000000000000000000000000000000000000";
+  // stypetortype-r4-collpairtint-v0#4 — JVM: errored
+  const COLL_PAIR_T_INT_BOX =
+    "c0843d0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817980000010c3c6701540400000000000000000000000000000000000000000000000000000000000000000000";
+  // stypetortype-r4-colltriplet-v0#5 — JVM: accepted (control)
+  const COLL_TRIPLET_BOX =
+    "c0843d0008cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f817980000010c48040467015400000000000000000000000000000000000000000000000000000000000000000000";
+
+  // The rejection must throw a plain Error, not a subclass carrying the same message
+  const expectPlainError = (fn: () => unknown): void => {
+    let thrown: unknown;
+
+    try {
+      fn();
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).constructor).toBe(Error);
+  };
+
+  it("should accept a box with a Coll[Int] register", () => {
+    const box = deserializeBox(COLL_INT_BOX);
+
+    expect(box.additionalRegisters.R4).toBe("1000");
+  });
+
+  it("should reject a box with a Coll[T] register", () => {
+    expect(() => deserializeBox(COLL_T_BOX)).toThrowError(/Parsing error: Coll element type/);
+
+    expectPlainError(() => deserializeBox(COLL_T_BOX));
+  });
+
+  it("should reject a box with a Coll[Coll[T]] register", () => {
+    expect(() => deserializeBox(COLL_COLL_T_BOX)).toThrowError(/Parsing error: Coll element type/);
+
+    expectPlainError(() => deserializeBox(COLL_COLL_T_BOX));
+  });
+
+  it("should reject a box with a Coll[Option[T]] register", () => {
+    expect(() => deserializeBox(COLL_OPTION_T_BOX)).toThrowError(
+      /Parsing error: Coll element type/
     );
+
+    expectPlainError(() => deserializeBox(COLL_OPTION_T_BOX));
+  });
+
+  it("should reject a box with a Coll[(T, Int)] register", () => {
+    expect(() => deserializeBox(COLL_PAIR_T_INT_BOX)).toThrowError(
+      /Parsing error: Coll element type/
+    );
+
+    expectPlainError(() => deserializeBox(COLL_PAIR_T_INT_BOX));
+  });
+
+  it("should accept a box with a Coll[(Int, Int, T)] register", () => {
+    const box = deserializeBox(COLL_TRIPLET_BOX);
+
+    expect(box.additionalRegisters.R4).toBe("0c48040467015400");
   });
 
   it("Should encode and decode 128-token box using 1-byte UByte token count", () => {

@@ -1,6 +1,7 @@
 import { isEmpty } from "@fleet-sdk/common";
 import { blake2b256, hex } from "@fleet-sdk/crypto";
 import { describe, expect, it, test } from "vitest";
+import { unsizedTreeTransactionVectors } from "../_test-vectors/ergoTreeVectors";
 import signedTransactionVectors from "../_test-vectors/signedTransactions.json";
 import {
   deserializableTxVectors,
@@ -39,6 +40,23 @@ describe("Transaction serializer", () => {
 
     expect(deserialized.id).toBe(tv.id);
   });
+
+  test.each(unsizedTreeTransactionVectors)(
+    "should deserialize signed mainnet transaction with unsized ErgoTrees [$id]",
+    (tv) => {
+      const tx = deserializeTransaction(tv.hex);
+
+      expect(tx.id).toBe(tv.id);
+      expect(tx.outputs.map((o) => o.boxId)).toEqual(tv.outputs.map((o) => o.boxId));
+      expect(tx.outputs.map((o) => o.ergoTree.slice(0, 2))).toEqual(
+        tv.outputs.map((o) => o.treeHeader)
+      );
+      expect(tx.outputs.map((o) => o.ergoTree.length / 2)).toEqual(
+        tv.outputs.map((o) => o.treeBytes)
+      );
+      expect(serializeTransaction(tx).encode(hex)).toBe(tv.hex);
+    }
+  );
 
   it("should serialize if input extension is undefined", () => {
     const tv = unsignedTransactionVectors[0];

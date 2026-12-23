@@ -2,8 +2,8 @@ import type { Box } from "@fleet-sdk/common";
 import { SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { hex } from "@fleet-sdk/crypto";
 import { blake2b256, randomBytes } from "@fleet-sdk/crypto";
-import { serializeBox } from "@fleet-sdk/serializer";
-import { AvlTree$, type BlockchainStateContext, GroupElement$ } from "sigmastate-js/main";
+import { SigmaByteWriter, serializeBox } from "@fleet-sdk/serializer";
+import { AvlTree, type BlockchainStateContext, GroupElement$ } from "sigmastate-js/main";
 
 type MockBoxOptions = Partial<Omit<Box<bigint>, "boxId">> & {
   ergoTree: string;
@@ -71,11 +71,9 @@ export function mockHeaders(count: number, options?: HeaderMockingOptions) {
   let parentId = options?.parentId || getRandomId();
 
   for (let i = 0; i < count; i++) {
-    const id = getRandomId();
     if (i > 0) timestamp.setMinutes(timestamp.getMinutes() - BLOCK_TIME);
 
-    headers[i] = {
-      id,
+    const header = {
       parentId,
       version,
       height: height - i,
@@ -94,10 +92,40 @@ export function mockHeaders(count: number, options?: HeaderMockingOptions) {
       votes: "000000"
     };
 
-    parentId = id;
+    parentId = calcHeaderId(header);
+    headers[i] = { id: parentId, ...header };
   }
 
   return headers.reverse();
+}
+
+/**
+ * Calculates the header id as the hash of the serialized header. Sigmastate
+ * derives ids by itself and requires `parentId`s to match them.
+ */
+function calcHeaderId(header: Omit<Header, "id">): string {
+  const { powSolutions: pow } = header;
+  const writer = new SigmaByteWriter(512)
+    .write(header.version)
+    .writeHex(header.parentId)
+    .writeHex(header.adProofsRoot)
+    .writeHex(header.transactionsRoot)
+    .writeHex(header.stateRoot)
+    .writeBigUInt(BigInt(header.timestamp))
+    .writeHex(header.extensionHash)
+    .writeHex(header.nBits.toString(16).padStart(8, "0"))
+    .writeUInt(header.height)
+    .writeHex(header.votes);
+
+  if (header.version === 1) {
+    // Autolykos v1, the trailing zero is the length of the always empty `d`
+    writer.writeHex(pow.pk).writeHex(pow.w).writeHex(pow.n).write(0);
+  } else {
+    // the leading zero is the length of the unparsed bytes
+    writer.write(0).writeHex(pow.pk).writeHex(pow.n);
+  }
+
+  return hex.encode(blake2b256(writer.toBytes()));
 }
 
 export function mockBlockchainStateContext(options?: BlockchainContextMockingOptions) {
@@ -105,14 +133,16 @@ export function mockBlockchainStateContext(options?: BlockchainContextMockingOpt
     (h) => ({
       ...h,
       ADProofsRoot: h.adProofsRoot,
-      stateRoot: AvlTree$.fromDigest(h.stateRoot),
+      stateRoot: new AvlTree(h.stateRoot, true, true, true, 32, undefined),
       timestamp: BigInt(h.timestamp),
       nBits: BigInt(h.nBits),
       extensionRoot: h.extensionHash,
       minerPk: GroupElement$.fromPointHex(h.powSolutions.pk),
       powOnetimePk: GroupElement$.fromPointHex(h.powSolutions.w),
       powNonce: h.powSolutions.n,
-      powDistance: BigInt(h.powSolutions.d)
+      powDistance: BigInt(h.powSolutions.d),
+      // not in sigmastate-js typings, but required when converting headers
+      unparsedBytes: ""
     })
   );
 

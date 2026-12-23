@@ -1,10 +1,4 @@
-import {
-  type Base58String,
-  type HexString,
-  Network,
-  byteSizeOf,
-  ergoTreeHeaderFlags
-} from "@fleet-sdk/common";
+import { type Base58String, type HexString, Network, ergoTreeHeaderFlags } from "@fleet-sdk/common";
 import { type ByteInput, hex } from "@fleet-sdk/crypto";
 import {
   SConstant,
@@ -88,6 +82,7 @@ export class ErgoTree {
     if (typeof index === "string") {
       const namedIndex = this.#constantNames.get(index);
       if (namedIndex === undefined) throw new Error(`Constant with name '${index}' not found.`);
+      if (namedIndex < 0) throw new Error(`Ambiguous constant name '${index}'. Use its index.`);
 
       index = namedIndex;
     }
@@ -106,7 +101,7 @@ export class ErgoTree {
   }
 
   #nameConstant(index: number, name: string): ErgoTree {
-    this.#constantNames.set(name, index);
+    this.#constantNames.set(name, this.#constantNames.has(name) ? -1 : index);
     return this;
   }
 
@@ -176,24 +171,19 @@ function reconstructTreeFromObject(input: JsonCompilerOutput): SigmaByteWriter {
   const sizeDelimited = hasFlag(numHead, ergoTreeHeaderFlags.sizeInclusion);
   const constSegregated = hasFlag(numHead, ergoTreeHeaderFlags.constantSegregation);
 
-  let len = input.constants?.reduce((acc, c) => acc + byteSizeOf(c.value), 0) ?? 0;
-  len += estimateVLQSize(len);
-  const constBytes =
-    constSegregated && input.constants
-      ? new SigmaByteWriter(len)
-          .writeArray(input.constants, (w, c) => w.writeHex(c.value))
-          .toBytes()
-      : new Uint8Array(0);
-
-  len = constBytes.length + byteSizeOf(input.header) + byteSizeOf(input.expressionTree);
-  len += estimateVLQSize(len);
-  const writer = new SigmaByteWriter(len).write(numHead);
-
-  if (sizeDelimited) {
-    writer.writeUInt(constBytes.length + byteSizeOf(input.expressionTree));
-  }
-
-  return writer.writeBytes(constBytes).writeHex(input.expressionTree);
+  const expression = hex.decode(input.expressionTree);
+  const constants = constSegregated ? (input.constants ?? []).map((c) => hex.decode(c.value)) : [];
+  const bodySize =
+    expression.length +
+    (constSegregated ? estimateVLQSize(constants.length) : 0) +
+    constants.reduce((size, bytes) => size + bytes.length, 0);
+  const writer = new SigmaByteWriter(
+    1 + bodySize + (sizeDelimited ? estimateVLQSize(bodySize) : 0)
+  );
+  writer.write(numHead);
+  if (sizeDelimited) writer.writeUInt(bodySize);
+  if (constSegregated) writer.writeArray(constants, (w, bytes) => w.writeBytes(bytes));
+  return writer.writeBytes(expression);
 }
 
 export interface ConstantInfo {

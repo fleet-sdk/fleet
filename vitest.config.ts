@@ -1,13 +1,14 @@
-import viteTsConfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [viteTsConfigPaths()],
+  resolve: { tsconfigPaths: true },
   test: {
+    // files share module state within a worker, so tests must clean up any global state or mocks
+    isolate: false,
     coverage: {
       thresholds: {
         autoUpdate: true,
-        branches: 99.12,
+        branches: 99.24,
         functions: 100,
         lines: 100,
         statements: 100
