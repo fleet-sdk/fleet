@@ -192,6 +192,13 @@ describe("Primitive types serialization and parsing", () => {
     expect(reserialize(tuple)).to.be.equal(tuple);
   });
 
+  it("Should serialize SSigmaProp from raw ProveDlog bytes, opcode included", () => {
+    const sigmaProp = new SConstant(SSigmaProp(), hex.decode(`cd${ge}`));
+
+    expect(sigmaProp.toHex()).to.be.equal(`08cd${ge}`);
+    expect(sigmaProp.toHex()).to.be.equal(SSigmaProp(SGroupElement(ge)).toHex());
+  });
+
   it.each([
     { name: "empty", bytes: [] },
     { name: "unknown opcode", bytes: [0xff] },
