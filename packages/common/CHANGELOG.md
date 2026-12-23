@@ -1,5 +1,22 @@
 # @fleet-sdk/common
 
+## 0.13.0-beta.0
+
+### Minor Changes
+
+- 85386ae: **Behavior change:** require Node.js 22 or later
+- fb4acae: **Behavior change:** `isHex()` now accepts only raw hex strings. `0x`-prefixed and whitespace-padded strings return `false`, matching what `hex.decode()` accepts
+
+### Patch Changes
+
+- fb4acae: Fix `decimalize()` misplacing the sign of negative fractional values, e.g. `decimalize(-150n, 2)` returned `-1.-5` instead of `-1.5`
+- ae07531: Fix `Collection.add()`, `decimalize()` and `undecimalize()` mutating the caller's arrays and options objects
+- 67b70cc: Fix `chunk()` looping forever or dropping elements on invalid sizes, it now throws a `RangeError`. Returned chunks never alias the input array
+- fb4acae: Fix `undecimalize()` returning wrong amounts for strings with leading or trailing whitespace
+- fb4acae: Fix `utxoDiff()` returning duplicate or zero-amount tokens when the subtrahend has zero or negative token amounts
+- fb4acae: Fix `utxoFilter()` exceeding `max.aggregatedDistinctTokens` and ignoring non-positive `max.count` values
+- 8987a14: Improve build outputs
+
 ## 0.10.0
 
 ### Patch Changes

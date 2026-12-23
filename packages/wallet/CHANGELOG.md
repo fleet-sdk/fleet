@@ -1,5 +1,70 @@
 # @fleet-sdk/wallet
 
+## 0.13.0-beta.0
+
+### Minor Changes
+
+- 85386ae: **Behavior change:** require Node.js 22 or later
+- 5eb5554: Allow `null` entries in the `KeyMap` of `Prover.signTransaction()` for inputs that need no proof, leaving them with empty `proofBytes`
+- 5eb5554: **Behavior change:** restrict the automatic key lookup of `Prover.signTransaction()` to P2PK inputs. Inputs guarded by any other script now require an explicit `KeyMap` entry by input index, even when a single key is provided
+- 5eb5554: **Behavior change:** validate the contents of all inputs and data inputs against their `boxId` in `Prover.signTransaction()` and `Prover.signInput()`. Signing now throws if any of them doesn't match
+- a4e5179: Add `Prover.signInput()` to sign transaction inputs individually
+- 4c2ff15: **Behavior change:** `ErgoHDKey` now owns its key material and wipes temporary private key copies after use. `wipePrivateData()` no longer wipes the source `HDKey`, which must be wiped separately, and `hasPrivateKey()` no longer implies that `chainCode` is present, use `isExtended()` for that
+
+### Patch Changes
+
+- 144ce49: Bump `@noble/curves`, `@scure/bip32` and `@scure/bip39` to `v2`
+- 5eb5554: Accept plain unsigned transactions in the `Message` type of `Prover.verify`
+- 8987a14: Improve build outputs
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [c165482]
+- Updated dependencies [acb4e76]
+- Updated dependencies [fb4acae]
+- Updated dependencies [129c247]
+- Updated dependencies [c165482]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [fb4acae]
+- Updated dependencies [af58b9b]
+- Updated dependencies [85386ae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [5eb5554]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [db334b0]
+- Updated dependencies [470b8e9]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [129c247]
+- Updated dependencies [9f5f342]
+- Updated dependencies [c165482]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [ae07531]
+- Updated dependencies [6f02602]
+- Updated dependencies [c4fdc69]
+- Updated dependencies [67b70cc]
+- Updated dependencies [c85087f]
+- Updated dependencies [0410725]
+- Updated dependencies [962f445]
+- Updated dependencies [3e82da2]
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [e466ffd]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [482fe12]
+- Updated dependencies [8987a14]
+- Updated dependencies [e466ffd]
+  - @fleet-sdk/serializer@0.13.0-beta.0
+  - @fleet-sdk/core@0.13.0-beta.0
+  - @fleet-sdk/common@0.13.0-beta.0
+  - @fleet-sdk/crypto@0.13.0-beta.0
+
 ## 0.12.0
 
 ### Patch Changes
