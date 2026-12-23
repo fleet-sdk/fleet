@@ -1,5 +1,7 @@
 export class UndefinedMintingContext extends Error {
   constructor() {
-    super("Creation Height is undefined.");
+    super(
+      "Minting context is undefined. Transaction's inputs must be included in order to determine minting token id."
+    );
   }
 }
