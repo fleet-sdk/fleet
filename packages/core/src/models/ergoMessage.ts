@@ -110,6 +110,12 @@ export class ErgoMessage {
     return ErgoMessage.decode(encodedHash);
   }
 
+  /**
+   * Creates a message from the given data.
+   *
+   * Even-length raw hex strings are treated as binary; all other strings, including
+   * `0x`-prefixed ones, are treated as UTF-8 text. Pass a `Uint8Array` to be explicit.
+   */
   static fromData(data: MessageData, network?: Network): ErgoMessage {
     return new ErgoMessage({ data, network });
   }
