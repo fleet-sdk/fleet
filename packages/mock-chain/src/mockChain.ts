@@ -24,7 +24,6 @@ export type AssetMetadata = {
   decimals?: number;
 };
 
-// eslint-disable-next-line @typescript-eslint/ban-types
 export type AssetMetadataMap = Map<"nanoerg" | (string & {}), AssetMetadata>;
 
 export type NonKeyedMockChainPartyOptions = {
@@ -199,7 +198,10 @@ export class MockChain {
 
     this.#pushMetadata(txObject);
 
-    const { inputs, outputs } = txObject;
+    const { inputs } = txObject;
+    // distribute outputs over a copy: splicing the transaction's own array
+    // would mutate the caller's transaction object
+    const outputs = [...txObject.outputs];
     for (const party of this.#parties) {
       for (let i = inputs.length - 1; i >= 0; i--) {
         if (party.utxos.exists(inputs[i].boxId)) {
@@ -249,7 +251,7 @@ export class MockChain {
 }
 
 function log(str: string) {
-  // biome-ignore lint/suspicious/noConsoleLog: for debugging purposes
+  // oxlint-disable-next-line no-console -- for debugging purposes
   console.log(str);
 }
 

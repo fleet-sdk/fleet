@@ -32,7 +32,7 @@
     "build": "tsdown --config ../../tsdown.config.ts"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "files": [
     "dist",

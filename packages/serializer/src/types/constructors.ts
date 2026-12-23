@@ -21,9 +21,10 @@ export type ByteInput = Uint8Array | string;
 
 export type SConstructor<T = unknown, S extends SType = SType | SCollType<SType>> = (arg?: T) => S;
 
-// biome-ignore lint/suspicious/noExplicitAny: <explanation>
+// oxlint-disable-next-line typescript/no-explicit-any
 type Any = any;
 
+// oxlint-disable-next-line typescript/prefer-function-type -- constructor signature
 type Constructable<T = Any> = { new (...args: Any): T };
 type GenericProxyArgs<R> = R extends (...args: Any) => unknown ? Parameters<R> : [];
 

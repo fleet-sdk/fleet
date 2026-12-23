@@ -1,13 +1,167 @@
 import { assert, type Box } from "@fleet-sdk/common";
 import type { SigmaByteReader, SigmaByteWriter } from "../coders";
 import type { SConstant } from "../sigmaConstant";
-import { type SCollType, type STupleType, type SType, isColl, isTuple } from "../types";
+import {
+  type SCollType,
+  type SFuncType,
+  type SOptionType,
+  type STupleType,
+  type SType,
+  isColl,
+  isTuple
+} from "../types";
 import { descriptors } from "../types/descriptors";
 import { type AvlTreeData, deserializeAvlTree, serializeAvlTree } from "./avlTreeSerializer";
 import { deserializeBox, serializeBox } from "./boxSerializer";
 
 const GROUP_ELEMENT_LENGTH = 33;
 const PROVE_DLOG_OP = 0xcd;
+const PROVE_DH_TUPLE_OP = 0xce;
+const CAND_OP = 0x96;
+const COR_OP = 0x97;
+const CTHRESHOLD_OP = 0x98;
+const TRIVIAL_PROP_FALSE_OP = 0xd2;
+const TRIVIAL_PROP_TRUE_OP = 0xd3;
+
+/**
+ * Advances the reader past a SigmaBoolean whose opcode was already read.
+ */
+function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
+  switch (op) {
+    case PROVE_DLOG_OP:
+      reader.readBytes(GROUP_ELEMENT_LENGTH);
+      break;
+    case PROVE_DH_TUPLE_OP:
+      reader.readBytes(GROUP_ELEMENT_LENGTH * 4);
+      break;
+    case CAND_OP:
+    case COR_OP:
+    case CTHRESHOLD_OP: {
+      if (op === CTHRESHOLD_OP) reader.readUInt(); // k
+      const count = reader.readUInt();
+      for (let i = 0; i < count; i++) skipSigmaBoolean(reader, reader.readByte());
+      break;
+    }
+    case TRIVIAL_PROP_FALSE_OP:
+    case TRIVIAL_PROP_TRUE_OP:
+      break;
+    default:
+      throw new Error(`Parsing error: unexpected SigmaBoolean opcode 0x${(op | 0).toString(16)}`);
+  }
+}
+
+// Mirrors the JVM stypeToRType rule (sigma-state 6.0.7, CoreDataSerializer.scala:176-183,
+// Evaluation.scala:18-55): a Coll item is resolvable unless it contains a type variable
+// or a 0-arg, multi-arg, or type-parameterized function type.
+function collItemResolvable(elemType: SType, cache: WeakSet<SType>): boolean {
+  if (isTuple(elemType)) {
+    const items = (elemType as STupleType).elementsType;
+    // tItem: an arity-2 tuple element is fully resolved; any
+    // other arity is accepted as Coll[Any] without resolution.
+    return items.length !== 2 || items.every((t) => stypeResolvable(t, cache));
+  }
+
+  return stypeResolvable(elemType, cache);
+}
+
+function stypeResolvable(type: SType, cache: WeakSet<SType>): boolean {
+  if (cache.has(type)) return true;
+
+  let resolvable: boolean;
+  if (type.code === descriptors.typeVar.code) {
+    resolvable = false;
+  } else if (isColl(type)) {
+    resolvable = stypeResolvable((type as SCollType).elementsType, cache);
+  } else if (type.code === descriptors.option.code) {
+    resolvable = stypeResolvable((type as SOptionType).elementsType, cache);
+  } else if (isTuple(type)) {
+    resolvable = (type as STupleType).elementsType.every((t) => stypeResolvable(t, cache));
+  } else if (type.code === descriptors.func.code) {
+    resolvable =
+      (type as SFuncType).domain.length === 1 &&
+      (type as SFuncType).tpeParams.length === 0 &&
+      stypeResolvable((type as SFuncType).domain[0], cache) &&
+      stypeResolvable((type as SFuncType).range, cache);
+  } else {
+    resolvable = true; // primitives and monomorphics always resolve
+  }
+
+  if (resolvable) cache.add(type);
+  return resolvable;
+}
+
+function deserializeWithCache(
+  type: SType,
+  reader: SigmaByteReader,
+  cache: WeakSet<SType>
+): unknown {
+  if (type.embeddable) {
+    switch (type.code) {
+      case descriptors.bool.code:
+        return reader.readBool();
+      case descriptors.byte.code:
+        return reader.readI8();
+      case descriptors.short.code:
+        return reader.readI16();
+      case descriptors.int.code:
+        return reader.readI32();
+      case descriptors.long.code:
+        return reader.readI64();
+      case descriptors.bigInt.code:
+        return reader.readI256();
+      case descriptors.groupElement.code:
+        return reader.readBytes(GROUP_ELEMENT_LENGTH);
+      case descriptors.sigmaProp.code: {
+        const start = reader.cursor;
+        const op = reader.readByte();
+        if (op === PROVE_DLOG_OP) {
+          return deserializeWithCache(descriptors.groupElement, reader, cache);
+        }
+
+        skipSigmaBoolean(reader, op);
+        return reader.bytes.slice(start, reader.cursor);
+      }
+    }
+  }
+  switch (type.code) {
+    case descriptors.coll.code: {
+      const length = reader.readUInt();
+      const embeddedType = (type as SCollType).elementsType;
+
+      switch (embeddedType.code) {
+        case descriptors.bool.code:
+          return reader.readBits(length);
+        case descriptors.byte.code:
+          return reader.readBytes(length);
+        default: {
+          if (!collItemResolvable(embeddedType, cache)) {
+            throw new Error(
+              `Parsing error: Coll element type '${embeddedType.toString()}' is not resolvable.`
+            );
+          }
+
+          const elements = new Array(length);
+          for (let i = 0; i < length; i++) {
+            elements[i] = deserializeWithCache(embeddedType, reader, cache);
+          }
+
+          return elements;
+        }
+      }
+    }
+    case descriptors.tuple.code: {
+      return (type as STupleType).elementsType.map((t) => deserializeWithCache(t, reader, cache));
+    }
+    case descriptors.unit.code:
+      return undefined;
+    case descriptors.box.code:
+      return deserializeBox(reader);
+    case descriptors.avlTree.code:
+      return deserializeAvlTree(reader);
+  }
+
+  throw new Error(`Parsing error: '0x${type.code.toString(16)}' type not implemented.`);
+}
 
 export const dataSerializer = {
   serialize(data: unknown, type: SType, writer: SigmaByteWriter): SigmaByteWriter {
@@ -16,7 +170,7 @@ export const dataSerializer = {
         case descriptors.bool.code:
           return writer.writeBool(data as boolean);
         case descriptors.byte.code:
-          return writer.write(data as number);
+          return writer.writeI8(data as number);
         case descriptors.short.code:
           return writer.writeI16(data as number);
         case descriptors.int.code:
@@ -96,63 +250,6 @@ export const dataSerializer = {
   },
 
   deserialize(type: SType, reader: SigmaByteReader): unknown {
-    if (type.embeddable) {
-      switch (type.code) {
-        case descriptors.bool.code:
-          return reader.readBool();
-        case descriptors.byte.code:
-          return reader.readI8();
-        case descriptors.short.code:
-          return reader.readI16();
-        case descriptors.int.code:
-          return reader.readI32();
-        case descriptors.long.code:
-          return reader.readI64();
-        case descriptors.bigInt.code:
-          return reader.readI256();
-        case descriptors.groupElement.code:
-          return reader.readBytes(GROUP_ELEMENT_LENGTH);
-        case descriptors.sigmaProp.code: {
-          if (reader.readByte() === PROVE_DLOG_OP) {
-            return this.deserialize(descriptors.groupElement, reader);
-          }
-
-          break;
-        }
-      }
-    } else {
-      switch (type.code) {
-        case descriptors.coll.code: {
-          const length = reader.readUInt();
-          const embeddedType = (type as SCollType).elementsType;
-
-          switch (embeddedType.code) {
-            case descriptors.bool.code:
-              return reader.readBits(length);
-            case descriptors.byte.code:
-              return reader.readBytes(length);
-            default: {
-              const elements = new Array(length);
-              for (let i = 0; i < length; i++) {
-                elements[i] = this.deserialize(embeddedType, reader);
-              }
-
-              return elements;
-            }
-          }
-        }
-        case descriptors.tuple.code: {
-          return (type as STupleType).elementsType.map((t) => this.deserialize(t, reader));
-        }
-        case descriptors.unit.code:
-          return undefined;
-        case descriptors.box.code:
-          return deserializeBox(reader);
-        case descriptors.avlTree.code:
-          return deserializeAvlTree(reader);
-      }
-    }
-
-    throw new Error(`Parsing error: '0x${type.code.toString(16)}' type not implemented.`);
+    return deserializeWithCache(type, reader, new WeakSet());
   }
 };

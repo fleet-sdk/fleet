@@ -61,12 +61,31 @@ describe("Primitive types serialization and parsing", () => {
     expect(SConstant.from(tv.hex).data).to.be.equal(tv.value);
   });
 
+  it("Should parse a non-canonical SBool byte as true, like the reference", () => {
+    // sigmastate CoreDataSerializer reads SBoolean as `getUByte() != 0`, and
+    // sigma-rust does the same, so a bool constant byte of 0x02 or 0xff is
+    // true — only 0x00 is false. Canonical encodings (0x00/0x01) are unchanged.
+    expect(SConstant.from("0100").data).to.be.equal(false);
+    expect(SConstant.from("0101").data).to.be.equal(true);
+    expect(SConstant.from("0102").data).to.be.equal(true);
+    expect(SConstant.from("01ff").data).to.be.equal(true);
+  });
+
   it.each(byteVectors)("Should road-trip SByte($value)", (tv) => {
     const sconst = SByte(tv.value);
 
     expect(sconst.toHex()).to.be.equal(tv.hex);
     expect(sconst.type.toString()).to.be.equal("SByte");
     expect(SConstant.from(tv.hex).data).to.be.equal(tv.value);
+  });
+
+  it("Should fail to serialize out-of-range SByte values", () => {
+    const i8Err = "out of range for an 8-bit integer";
+    // 128..255 previously serialized to a byte that parsed back negative,
+    // and values >= 256 silently wrapped modulo 256 (256 became 0).
+    for (const value of [128, 200, 255, 256, -129, -256]) {
+      expect(() => SByte(value).toHex()).to.throw(i8Err);
+    }
   });
 
   it.each(shortVectors)("Should road-trip SShort($value)", (tv) => {
@@ -100,6 +119,17 @@ describe("Primitive types serialization and parsing", () => {
     expect(sconst.type.toString()).to.be.equal("SBigInt");
     expect(SBigInt(BigInt(tv.value)).toHex()).to.be.equal(tv.hex);
     expect(SConstant.from(tv.hex).data).to.be.equal(ensureBigInt(tv.value));
+  });
+
+  it("Should reject SBigInt constants that don't fit in 256 bits on deserialization", () => {
+    // 45-byte BigInt test vector from sigmastate-interpreter's
+    // DataSerializerSpecification: its value doesn't fit into 256 bits, so the
+    // reference implementation rejects it on deserialization. Its length prefix
+    // declares 45 bytes but only 44 follow, so the reader's bounds check fires
+    // first; the 256-bit range check itself is covered in sigmaByteReader.spec.ts.
+    const hex =
+      "062d80e0ff7f02807fff72807f0a00ff7fb7c57f75c11ba2802970fd250052807fc37f6480ffff007fff18eeba44";
+    expect(() => SConstant.from(hex)).to.throw(RangeError);
   });
 
   it.each(groupElementVectors)("Should road-trip SGroupElement($value)", (tv) => {
@@ -140,6 +170,53 @@ describe("Primitive types serialization and parsing", () => {
     expect(SGroupElement("deadbeef").data).to.be.deep.equal(expectedBytes);
     expect(SLong("1").data).to.be.deep.equal(1n);
     expect(SBigInt("123").data).to.be.deep.equal(123n);
+  });
+});
+
+describe("SigmaProp non-ProveDlog deserialization", () => {
+  const pk1 = "0200205e052506a4bc22dd580b721bfa994fe954ada92e8e9469636b47f57d9477";
+  const pk2 = "0200a4bffdc39c74ce1f31346dd4f47795b9dcd8cd256aab68828a4582e84d4c0e";
+  const pk3 = "0200c662d546939237a0195ef8be81fb0f939285c374b3589cc5d7172c98e33b22";
+
+  const vectors = [
+    { name: "ProveDHTuple", sigma: `ce${pk1}${pk2}${pk3}${pk1}` },
+    { name: "CAND", sigma: `9602cd${pk1}cd${pk2}` },
+    { name: "COR", sigma: `9702cd${pk1}cd${pk2}` },
+    { name: "COR nested CAND", sigma: `9702cd${pk1}9602cd${pk2}cd${pk3}` },
+    {
+      name: "CTHRESHOLD 2-of-3 with nested CAND",
+      sigma: `980203cd${pk1}9602cd${pk2}cd${pk3}cd${pk1}`
+    },
+    { name: "TrivialPropTrue", sigma: "d3" },
+    { name: "TrivialPropFalse", sigma: "d2" }
+  ];
+
+  it.each(vectors)("Should parse $name", ({ sigma }) => {
+    // trailing byte must not be consumed
+    const bytes = hex.decode(`08${sigma}ff`);
+    const reader = new SigmaByteReader(bytes);
+    const sconst = SConstant.from(reader);
+
+    expect(sconst.type.toString()).to.be.equal("SSigmaProp");
+    expect(sconst.data).to.be.deep.equal(hex.decode(sigma));
+    expect(reader.cursor).to.be.equal(bytes.length - 1);
+    expect(sconst.toHex()).to.be.equal(`08${sigma}`);
+    expect(SConstant.from(`08${sigma}`).toHex()).to.be.equal(`08${sigma}`);
+  });
+
+  it("Should keep ProveDlog data as a 33-byte point", () => {
+    expect(SConstant.from(`08cd${pk1}`).data).to.be.deep.equal(hex.decode(pk1));
+  });
+
+  it("Should throw on unknown SigmaBoolean opcode", () => {
+    expect(() => SConstant.from("08ff")).to.throw("unexpected SigmaBoolean opcode 0xff");
+    expect(() => SConstant.from("08")).to.throw(RangeError);
+  });
+
+  it("Should throw on truncated input", () => {
+    // CTHRESHOLD declaring 3 children, only 2 present
+    expect(() => SConstant.from(`08980203cd${pk1}cd${pk2}`)).to.throw();
+    expect(() => SConstant.from(`08ce${pk1}${pk2}`)).to.throw(RangeError);
   });
 });
 
@@ -404,8 +481,11 @@ describe("Not implemented types", () => {
     }).to.throw("Serialization error: '0x66' type not implemented.");
   });
 
-  it("Should fail when trying to deserialize a not implemented SigmaProp expression", () => {
-    expect(() => SConstant.from("08ce")).to.throw();
+  it("Should fail when trying to deserialize a not implemented type", () => {
+    const unimplementedType = { code: 0x66, embeddable: false } as unknown as SGroupElementType;
+    expect(() => dataSerializer.deserialize(unimplementedType, new SigmaByteReader([0]))).to.throw(
+      "Parsing error: '0x66' type not implemented."
+    );
   });
 
   it("Should fail when trying to deserialize empty bytes", () => {
@@ -473,6 +553,24 @@ describe("Tuple serialization", () => {
     expect(() => _256Items.toHex()).to.throw(
       "Invalid type: tuples must have between 2 and 255 items."
     );
+
+    // 128-element generic tuple must encode length as 1 UByte (0x80), not 2-byte VLQ
+    const _128Items = STuple(...Array.from({ length: 128 }, (_, i) => SByte(i % 127)));
+    const _128Hex = _128Items.toHex();
+    expect(_128Hex.startsWith("6080")).toBe(true);
+    expect(SConstant.from(_128Hex).data).toEqual(Array.from({ length: 128 }, (_, i) => i % 127));
+
+    // SigmaState accepts generic tuples with declared length < 2 on decode, but not on encode
+    const _1Item = SConstant.from("60010402");
+    expect(_1Item.type.toString()).toBe("(SInt)");
+    expect(_1Item.data).toEqual([1]);
+  });
+
+  it("Should deserialize nested collection of non-primitive elements (type code 0x18)", () => {
+    // 0x18 (nestedColl with embdCode=0) + 0x58 (symmetricPair of Int: (Int, Int)) + length 1 + length 1 + (1, 2)
+    const constant = SConstant.from("185801010204");
+    expect(constant.type.toString()).toBe("SColl[SColl[(SInt, SInt)]]");
+    expect(constant.data).toEqual([[[1, 2]]]);
   });
 });
 

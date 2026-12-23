@@ -72,7 +72,7 @@ export class SConstant<D = unknown, T extends SType = SType> {
   }
 
   toHex(): string {
-    return hex.encode(this.serialize());
+    return hex.encode(this.bytes);
   }
 }
 

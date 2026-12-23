@@ -121,10 +121,6 @@ declare module "sigmastate-js/main" {
     static fromPointHex(value: HexString): GroupElement;
   }
 
-  export declare class AvlTree$ {
-    static fromDigest(value: HexString): AvlTree;
-  }
-
   export declare class SigmaProp {}
 
   export declare class SigmaProp$ {
@@ -132,6 +128,15 @@ declare module "sigmastate-js/main" {
   }
 
   export declare class AvlTree {
+    constructor(
+      digest: HexString,
+      insertAllowed: boolean,
+      updateAllowed: boolean,
+      removeAllowed: boolean,
+      keyLength: number,
+      valueLengthOpt: number | undefined
+    );
+
     digest: HexString;
     insertAllowed: boolean;
     updateAllowed: boolean;
@@ -202,6 +207,9 @@ declare module "sigmastate-js/main" {
 
     /** Miner votes for changing system parameters. */
     votes: HexString;
+
+    /** Hex of the header bytes left unparsed, used by future block versions. Empty when there are none. */
+    unparsedBytes: HexString;
   }
 
   export declare class BlockchainParameters {
