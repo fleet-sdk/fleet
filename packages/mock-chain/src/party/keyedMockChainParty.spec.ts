@@ -1,6 +1,6 @@
 import { ErgoBox, SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { regularBoxes } from "_test-vectors";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MockChain } from "../mockChain";
 import { KeyedMockChainParty } from "./keyedMockChainParty";
 
@@ -19,6 +19,18 @@ describe("Keyed mock chain party", () => {
 
     const unnamedParty = new KeyedMockChainParty(chain);
     expect(unnamedParty.name).to.be.equal(unnamedParty.address.encode());
+  });
+
+  it("Should keep the keyed type when chaining", () => {
+    const party = new KeyedMockChainParty(chain, "bob");
+    const chained = party
+      .addBalance({ nanoergs: 1000000n })
+      .withBalance({ nanoergs: 1000000n })
+      .addUTxOs(regularBoxes)
+      .withUTxOs([]);
+
+    expectTypeOf(chained).toEqualTypeOf<KeyedMockChainParty>();
+    expect(chained).toBe(party);
   });
 
   it("Should add UTxOs directly", () => {

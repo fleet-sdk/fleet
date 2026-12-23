@@ -6,7 +6,7 @@ Transactions fail for ordinary reasons: the user doesn't have enough funds, decl
 
 ## Telling Errors Apart
 
-Identify Fleet errors with `instanceof`, not by `name` or `message`. The error classes in `@fleet-sdk/core` extend `Error` directly, so their `name` is `"Error"`, and messages may change between versions:
+Identify Fleet errors with `instanceof`, not by `name` or `message`. Minifiers can change class names, and messages may change between versions:
 
 ```ts
 import { InsufficientInputs, NotAllowedTokenBurning, OutputBuilder, TransactionBuilder } from "@fleet-sdk/core";
@@ -29,7 +29,7 @@ try {
 }
 ```
 
-Errors from `@fleet-sdk/common` (`FleetError`, `NotSupportedError`, `BlockchainProviderError`) do set `name` to their class name.
+The error classes in `@fleet-sdk/core` extend `FleetError` from `@fleet-sdk/common`, so `error instanceof FleetError` matches any of them. Their `name` is the class name, which is useful in logs.
 
 ## Errors from Building a Transaction
 

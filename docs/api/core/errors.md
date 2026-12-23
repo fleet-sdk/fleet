@@ -4,14 +4,14 @@
 
 ## Errors
 
-All core errors extend `Error`. Their `name` property is `"Error"`, so identify them with `instanceof`.
+All core errors extend [`FleetError`](/api/common#fleeterror), and their `name` is the class name. Identify them with `instanceof`, since minifiers can change class names.
 
 ### InsufficientInputs
 
 The inputs can't cover the selection target.
 
 ```ts
-class InsufficientInputs extends Error {
+class InsufficientInputs extends FleetError {
   readonly unreached: { nanoErgs?: bigint; tokens?: { tokenId: string; amount?: bigint }[] };
 }
 ```
@@ -46,7 +46,7 @@ The transaction would burn tokens that weren't declared with `burnTokens()`, and
 The transaction breaks a protocol rule: no inputs or outputs, more than one token minted, or ERG burned. The message starts with `Malformed transaction:`.
 
 ```ts
-class MalformedTransaction extends Error {
+class MalformedTransaction extends FleetError {
   constructor(message: string);
 }
 ```
@@ -56,7 +56,7 @@ class MalformedTransaction extends Error {
 A selected input's `boxId` doesn't match its contents.
 
 ```ts
-class InvalidInput extends Error {
+class InvalidInput extends FleetError {
   constructor(boxId: string);
 }
 ```
@@ -66,7 +66,7 @@ class InvalidInput extends Error {
 A base58 address failed validation: a bad checksum or public key, an unknown network or address type, or a P2SH hash of the wrong length.
 
 ```ts
-class InvalidAddress extends Error {
+class InvalidAddress extends FleetError {
   constructor(address: string);
 }
 ```
@@ -80,7 +80,7 @@ An output's registers have a gap, such as `R6` set without `R5`.
 A box was added to an inputs collection twice.
 
 ```ts
-class DuplicateInputError extends Error {
+class DuplicateInputError extends FleetError {
   constructor(boxId: string);
 }
 ```

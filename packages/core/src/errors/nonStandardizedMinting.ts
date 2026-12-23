@@ -1,1 +1,3 @@
-export class NonStandardizedMinting extends Error {}
+import { FleetError } from "@fleet-sdk/common";
+
+export class NonStandardizedMinting extends FleetError {}

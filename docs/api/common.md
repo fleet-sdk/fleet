@@ -63,7 +63,7 @@ const ergoTreeHeaderFlags = { sizeInclusion: 0x08, constantSegregation: 0x10 } a
 
 ### FleetError
 
-Base class for errors thrown by common, crypto, and other packages. Sets `name` to the subclass name.
+Base class for errors thrown by common, core, crypto, and other packages. Sets `name` to the subclass name.
 
 ```ts
 class FleetError extends Error {
@@ -314,11 +314,12 @@ function utxoFilter<T extends Amount>(utxos: Box<T>[], filterParams: UTxOFilterP
 Returns a copy of a box or candidate with `bigint` value and token amounts.
 
 ```ts
-function ensureUTxOBigInt(box: Box<Amount>): Box<bigint>
-function ensureUTxOBigInt(candidate: BoxCandidate<Amount>): BoxCandidate<bigint>
+function ensureUTxOBigInt<T extends BoxCandidate<Amount>>(
+  box: T
+): [T] extends [Box<Amount>] ? Box<bigint> : BoxCandidate<bigint>
 ```
 
-Call it with an arrow function when mapping (`boxes.map((box) => ensureUTxOBigInt(box))`); passing it directly to `map()` selects the wrong overload in TypeScript.
+It can be passed directly to `map()`: `boxes.map(ensureUTxOBigInt)`.
 
 #### areRegistersDenselyPacked()
 

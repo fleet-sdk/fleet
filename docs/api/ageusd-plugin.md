@@ -77,19 +77,19 @@ An `AgeUSDBank` configured with [`SIGMA_USD_PARAMETERS`](#sigma-usd-parameters).
 
 ```ts
 class SigmaUSDBank extends AgeUSDBank {
-  constructor(bankBox: AgeUSDBankBox, oracleBox: OracleBox);
+  constructor(bankBox: Box<Amount>, oracleBox: Box<Amount>);
 }
 ```
 
-The constructor's types require `R4` and `R5` on the bank box and `R4` on the oracle box. Boxes from a provider have optional registers, so assert the types; the constructor validates the boxes at runtime.
+The constructor validates both boxes and throws if either is invalid.
 
 **Example**
 
 ```ts
-import { type AgeUSDBankBox, type OracleBox, SigmaUSDBank } from "@fleet-sdk/ageusd-plugin";
+import { SigmaUSDBank } from "@fleet-sdk/ageusd-plugin";
 
 const [bankBox, oracleBox] = inputs;
-const bank = new SigmaUSDBank(bankBox as AgeUSDBankBox, oracleBox as OracleBox);
+const bank = new SigmaUSDBank(bankBox, oracleBox);
 bank.canMint(100n, "stable");
 ```
 

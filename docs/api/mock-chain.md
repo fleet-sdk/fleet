@@ -126,7 +126,7 @@ reset(options?: { clearParties?: boolean }): void
 
 ### MockChainParty
 
-Base class for parties. Methods that add funds return the party, typed as `MockChainParty`.
+Base class for parties. Methods that add funds return the party, so calls can be chained.
 
 | Member | Description |
 | --- | --- |
@@ -141,8 +141,6 @@ Base class for parties. Methods that add funds return the party, typed as `MockC
 | `addBalance(balance, additionalRegisters?)` | Adds one box with the given ERG (default `SAFE_MIN_BOX_VALUE`) and tokens. |
 | `withBalance(balance, additionalRegisters?)` | Same as `addBalance()`. |
 | `toString(width?)` | A formatted balance table. |
-
-Because `addBalance()` returns `MockChainParty`, fund keyed parties in a separate statement when you need the `KeyedMockChainParty` type for `signers`.
 
 ### KeyedMockChainParty
 

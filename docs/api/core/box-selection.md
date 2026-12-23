@@ -37,7 +37,7 @@ If a target token's ID equals the first candidate's box ID (a token being minted
 import { ensureUTxOBigInt } from "@fleet-sdk/common";
 import { BoxSelector } from "@fleet-sdk/core";
 
-const selected = new BoxSelector(inputs.map((box) => ensureUTxOBigInt(box)))
+const selected = new BoxSelector(inputs.map(ensureUTxOBigInt))
   .orderBy((box) => box.creationHeight)
   .select({ nanoErgs: 2_000_000_000n });
 ```

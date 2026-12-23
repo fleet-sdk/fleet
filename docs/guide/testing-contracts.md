@@ -53,7 +53,7 @@ const bob = chain.newParty("Bob");
 alice.addBalance({ nanoergs: 10_000_000_000n });
 ```
 
-Fund a party in a separate statement, as above. `addBalance()` returns the base `MockChainParty` type, so a party created and funded in one expression loses the `KeyedMockChainParty` type that `signers` expects.
+`addBalance()` returns the party, so you can also create and fund one in a single expression: `chain.newParty("Alice").addBalance({ nanoergs: 10_000_000_000n })`.
 
 Contracts are **non-keyed** parties: they have an ErgoTree instead of a key, so the mock chain can track boxes they hold:
 

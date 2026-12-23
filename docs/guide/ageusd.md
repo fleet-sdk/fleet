@@ -44,7 +44,7 @@ Stablecoins can always be redeemed. When the ratio is outside the limits, some a
 Fetch the bank box and the oracle box by their NFTs, then create a `SigmaUSDBank`:
 
 ```ts
-import { type AgeUSDBankBox, type OracleBox, SIGMA_USD_PARAMETERS, SigmaUSDBank } from "@fleet-sdk/ageusd-plugin";
+import { SIGMA_USD_PARAMETERS, SigmaUSDBank } from "@fleet-sdk/ageusd-plugin";
 import { ErgoGraphQLProvider } from "@fleet-sdk/blockchain-providers";
 
 const provider = new ErgoGraphQLProvider("https://gql.ergoplatform.com/");
@@ -52,9 +52,8 @@ const provider = new ErgoGraphQLProvider("https://gql.ergoplatform.com/");
 const [bankBox] = await provider.getBoxes({ where: { tokenId: SIGMA_USD_PARAMETERS.tokens.nftId } });
 const [oracleBox] = await provider.getBoxes({ where: { tokenId: SIGMA_USD_PARAMETERS.oracle.nftId } });
 
-// The constructor checks both boxes at runtime; the assertions tell TypeScript
-// that the registers it requires are present.
-const bank = new SigmaUSDBank(bankBox as AgeUSDBankBox, oracleBox as OracleBox);
+// The constructor checks both boxes and throws if either is invalid.
+const bank = new SigmaUSDBank(bankBox, oracleBox);
 
 bank.reserveRatio; // e.g. 314n, meaning 314%
 bank.stableCoinPrice; // nanoERG per 0.01 SigUSD

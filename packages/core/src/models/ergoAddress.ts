@@ -1,6 +1,7 @@
 import {
   AddressType,
   type Base58String,
+  FleetError,
   type HexString,
   Network,
   ergoTreeHeaderFlags
@@ -51,7 +52,9 @@ function getPropositionBytes(ergoTree: Uint8Array): Uint8Array {
   const header = reader.readByte();
 
   if (header & ergoTreeHeaderFlags.constantSegregation)
-    throw new Error("Conversion to P2SH is not supported for ErgoTrees with segregated constants");
+    throw new FleetError(
+      "Conversion to P2SH is not supported for ErgoTrees with segregated constants"
+    );
 
   if (header & ergoTreeHeaderFlags.sizeInclusion) {
     reader.readUInt(); // skip the tree size field
@@ -137,7 +140,7 @@ export class ErgoAddress {
    */
   public static fromPublicKey(publicKey: ByteInput, network?: Network): ErgoAddress {
     const bytes = ensureBytes(publicKey);
-    if (!validateEcPoint(bytes)) throw new Error("The Public Key is invalid.");
+    if (!validateEcPoint(bytes)) throw new FleetError("The Public Key is invalid.");
 
     const ergoTree = concatBytes(P2PK_ERGOTREE_PREFIX, bytes);
     return new ErgoAddress(ergoTree, network);
@@ -149,7 +152,7 @@ export class ErgoAddress {
     if (bytes.length === BLAKE_256_HASH_LENGTH) {
       bytes = bytes.subarray(0, P2SH_HASH_LENGTH);
     } else if (bytes.length !== P2SH_HASH_LENGTH) {
-      throw Error(`Invalid hash length: ${bytes.length}`);
+      throw new FleetError(`Invalid hash length: ${bytes.length}`);
     }
 
     const ergoTree = concatBytes(P2SH_ERGOTREE_PREFIX, bytes, P2SH_ERGOTREE_SUFFIX);
@@ -184,7 +187,7 @@ export class ErgoAddress {
       case AddressType.P2SH:
         return ErgoAddress.fromHash(unpacked.body, unpacked.network);
       case AddressType.ADH:
-        throw new Error("Invalid address type");
+        throw new FleetError("Invalid address type");
       default:
         return new ErgoAddress(unpacked.body, unpacked.network);
     }

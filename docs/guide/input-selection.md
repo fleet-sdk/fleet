@@ -110,7 +110,7 @@ The builder still verifies the result: if your strategy returns too little, `bui
 import { ensureUTxOBigInt } from "@fleet-sdk/common";
 import { BoxSelector } from "@fleet-sdk/core";
 
-const selector = new BoxSelector(inputs.map((box) => ensureUTxOBigInt(box)));
+const selector = new BoxSelector(inputs.map(ensureUTxOBigInt));
 const selected = selector.select({ nanoErgs: 5_000_000_000n });
 ```
 

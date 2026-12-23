@@ -1,5 +1,6 @@
 import { regularBoxes } from "_test-vectors";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { Amount, Box, BoxCandidate } from "../types";
 import { hasDuplicatesBy, uniq } from "./array";
 import { isEmpty } from "./assertions";
 import { sumBy } from "./bigInt";
@@ -464,5 +465,18 @@ describe("ensureUTxOBigInt()", () => {
 
     expect(ensureUTxOBigInt(stringAmountsUTxO)).to.be.deep.equal(bigIntAmountsUTxO);
     expect(ensureUTxOBigInt(bigIntAmountsUTxO)).to.be.deep.equal(bigIntAmountsUTxO);
+  });
+
+  it("Should infer the correct type when passed as a callback", () => {
+    const boxes: Box<Amount>[] = regularBoxes;
+    const candidates: BoxCandidate<Amount>[] = regularBoxes;
+
+    const mappedBoxes = boxes.map(ensureUTxOBigInt);
+    const mappedCandidates = candidates.map(ensureUTxOBigInt);
+
+    expectTypeOf(mappedBoxes).toEqualTypeOf<Box<bigint>[]>();
+    expectTypeOf(mappedCandidates).toEqualTypeOf<BoxCandidate<bigint>[]>();
+    expect(mappedBoxes).toEqual(regularBoxes);
+    expect(mappedCandidates).toEqual(regularBoxes);
   });
 });
