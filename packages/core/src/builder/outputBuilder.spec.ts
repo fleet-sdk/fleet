@@ -1,5 +1,5 @@
 import type { NonMandatoryRegisters } from "@fleet-sdk/common";
-import { SBool, SInt } from "@fleet-sdk/serializer";
+import { SBool, SInt, estimateBoxSize } from "@fleet-sdk/serializer";
 import { regularBoxes } from "_test-vectors";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -8,7 +8,12 @@ import {
   UndefinedMintingContext
 } from "../errors";
 import { ErgoAddress, ErgoTree, TokensCollection } from "../models";
-import { OutputBuilder, SAFE_MIN_BOX_VALUE, estimateMinBoxValue } from "./outputBuilder";
+import {
+  BOX_VALUE_PER_BYTE,
+  OutputBuilder,
+  SAFE_MIN_BOX_VALUE,
+  estimateMinBoxValue
+} from "./outputBuilder";
 
 const address = "9fMPy1XY3GW4T6t3LjYofqmzER6x9cV21n5UVJTWmma4Y9mAW6c";
 const ergoTreeHex = "0008cd026dc059d64a50d0dbf07755c2c4a4e557e3df8afa7141868b3ab200643d437ee7";
@@ -283,6 +288,16 @@ describe("Token minting", () => {
       decimals: 2,
       description: "test description"
     });
+  });
+
+  it("Should fail if minting amount is less than or equal to zero", () => {
+    expect(() => {
+      builder.mintToken({ amount: 0n, name: "TestToken" });
+    }).toThrow(RangeError);
+
+    expect(() => {
+      builder.mintToken({ amount: -1n, name: "TestToken" });
+    }).toThrow(RangeError);
   });
 });
 
@@ -567,7 +582,25 @@ describe("Building", () => {
     expect(output.value).toBe(52200n);
 
     output.mintToken({ amount: 100n });
-    expect(output.value).toBe(64080n);
+    expect(output.value).toBe(66600n); // includes the default EIP-4 registers
+  });
+
+  it("Should estimate the same size as the built box when minting", () => {
+    const metadata = { amount: 100n, name: "TestToken", description: "Test", decimals: 4 };
+    const output = new OutputBuilder(estimateMinBoxValue(), address, height).mintToken(metadata);
+
+    const estimated = output.value;
+    expect(output.additionalRegisters).toEqual({}); // estimating must not set registers
+
+    const candidate = output.build(regularBoxes);
+    expect(candidate.additionalRegisters).toHaveProperty("R6");
+    expect(candidate.value).toBe(estimated);
+    expect(BigInt(estimateBoxSize(candidate)) * BOX_VALUE_PER_BYTE).toBe(estimated);
+
+    const custom = new OutputBuilder(estimateMinBoxValue(), address, height)
+      .mintToken(metadata)
+      .setAdditionalRegisters({ R4: "0580c0fc82aa02" });
+    expect(custom.value).toBeLessThan(estimated);
   });
 
   it("Should estimate min box value with custom value per byte", () => {
@@ -595,6 +628,26 @@ describe("Building", () => {
     expect(candidate.assets).to.deep.equal([{ tokenId: tokenA, amount: 50n }]);
   });
 
+  it("Should reject non-positive minted token amount and filter zero ordinary tokens when minting", () => {
+    for (const amount of [0n, -5n]) {
+      const output = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height);
+      expect(() => output.mintToken({ amount, name: "InvalidToken" })).toThrow(
+        "Minting token amount must be greater than zero."
+      );
+
+      // minting directly on the collection bypasses `mintToken` validation
+      output.eject(({ tokens }) => tokens.mint({ amount, name: "InvalidToken" }));
+      expect(() => output.build(regularBoxes)).toThrow("positive amount");
+      expect(output.additionalRegisters).toEqual({});
+    }
+
+    const posMintWithZeroToken = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height)
+      .addTokens({ tokenId: tokenA, amount: 0n })
+      .mintToken({ amount: 10n, name: "ValidToken" });
+    const candidate = posMintWithZeroToken.build(regularBoxes);
+    expect(candidate.assets).toEqual([{ tokenId: regularBoxes[0].boxId, amount: 10n }]);
+  });
+
   it("Should replace dynamic value estimation by fixed value", () => {
     const output = new OutputBuilder(estimateMinBoxValue(), address, height);
     expect(output.value).toBe(28440n);
@@ -609,5 +662,55 @@ describe("Building", () => {
 
     output.setValue(estimateMinBoxValue());
     expect(output.value).toBe(28440n);
+  });
+
+  it("Should filter out tokens with zero amounts on build when minting", () => {
+    const output = new OutputBuilder(SAFE_MIN_BOX_VALUE, address, height)
+      .mintToken({ amount: 100n, name: "TestToken" })
+      .addTokens({ tokenId: tokenA, amount: 0n });
+
+    const candidate = output.build(regularBoxes);
+
+    expect(candidate.assets).toEqual([{ tokenId: regularBoxes[0].boxId, amount: 100n }]);
+  });
+
+  it("Should estimate size when creation height is zero and fail when undefined", () => {
+    const outputAtGenesis = new OutputBuilder(estimateMinBoxValue(), address, 0);
+    expect(outputAtGenesis.estimateSize()).toBe(77);
+    expect(outputAtGenesis.value).toBe(27720n);
+
+    const outputWithoutHeight = new OutputBuilder(estimateMinBoxValue(), address);
+    expect(() => outputWithoutHeight.estimateSize()).toThrow("Creation height must be set");
+  });
+
+  it("Should clone output builder without sharing mutable state", () => {
+    const original = new OutputBuilder(estimateMinBoxValue(), address)
+      .addTokens({ tokenId: tokenA, amount: 10n })
+      .mintToken({ amount: 100n, name: "TestToken" })
+      .addTokens({ tokenId: tokenB, amount: 5n })
+      .setAdditionalRegisters({ R4: "0e00" })
+      .setFlags({ change: true });
+
+    const cloned = original.clone();
+    cloned
+      .setCreationHeight(height)
+      .addTokens({ tokenId: tokenA, amount: 20n })
+      .setAdditionalRegisters({ R5: "0e00" })
+      .setFlags({ change: false });
+
+    expect(original.creationHeight).toBeUndefined();
+    expect(original.additionalRegisters).toEqual({ R4: "0e00" });
+    expect(original.flags).toEqual({ change: true });
+    expect(original.assets.at(0)).toEqual({ tokenId: tokenA, amount: 10n });
+    expect(original.assets.at(1).tokenId).toBeUndefined();
+    expect(original.assets.at(2)).toEqual({ tokenId: tokenB, amount: 5n });
+
+    expect(cloned.creationHeight).toBe(height);
+    expect(cloned.additionalRegisters).toEqual({ R4: "0e00", R5: "0e00" });
+    expect(cloned.flags).toEqual({ change: false });
+    expect(cloned.assets.at(0)).toEqual({ tokenId: tokenA, amount: 30n });
+    expect(cloned.assets.at(1).tokenId).toBeUndefined();
+    expect(cloned.assets.at(2)).toEqual({ tokenId: tokenB, amount: 5n });
+    expect(cloned.minting).toEqual({ amount: 100n, name: "TestToken" });
   });
 });

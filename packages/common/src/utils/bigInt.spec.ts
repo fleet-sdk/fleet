@@ -74,9 +74,46 @@ describe("decimalize()", () => {
     expect(decimalize(1298379183n)).toBe("1298379183");
   });
 
+  it("Should decimalize negative values", () => {
+    expect(decimalize(-150n, 2)).toBe("-1.5");
+    expect(decimalize(-50n, 2)).toBe("-0.5");
+    expect(decimalize(-5n, 2)).toBe("-0.05");
+    expect(decimalize(-5n, 3)).toBe("-0.005");
+    expect(decimalize(-100n, 2)).toBe("-1");
+    expect(decimalize(-123n, 2)).toBe("-1.23");
+    expect(decimalize(0n, 2)).toBe("0");
+    expect(decimalize(-1298379183n)).toBe("-1298379183");
+    expect(
+      decimalize(-129837918300001n, {
+        decimals: 5,
+        thousandMark: ",",
+        decimalMark: "."
+      })
+    ).toBe("-1,298,379,183.00001");
+    expect(
+      decimalize("-129837918300001", {
+        decimals: 0,
+        thousandMark: "#"
+      })
+    ).toBe("-129#837#918#300#001");
+  });
+
   it("Should do a roundtrip", () => {
     const options = { decimals: 9 };
     expect(decimalize(undecimalize("129.8379183", options), options)).toBe("129.8379183");
+    expect(decimalize(undecimalize("-129.8379183", options), options)).toBe("-129.8379183");
+    expect(decimalize(undecimalize("-0.05", 2), 2)).toBe("-0.05");
+  });
+
+  it("Should not mutate the caller's options object", () => {
+    const options = { decimals: 2 };
+    expect(decimalize(1763874n, options)).toBe("17638.74");
+    expect(options).toEqual({ decimals: 2 });
+  });
+
+  it("Should accept a frozen options object", () => {
+    const options = Object.freeze({ decimals: 2 });
+    expect(decimalize(1763874n, options)).toBe("17638.74");
   });
 });
 
@@ -96,11 +133,9 @@ describe("undecimalize()", () => {
     expect(undecimalize("1.23", 2)).toBe(123n);
     expect(undecimalize("123", { decimals: 2 })).toBe(12300n);
     expect(undecimalize("123", 2)).toBe(12300n);
-    expect(undecimalize("1.230", 2)).toBe(123n);
-    expect(undecimalize(" 1.5 ", 2)).toBe(150n);
-    expect(undecimalize(".5", 2)).toBe(50n);
-    expect(undecimalize("5.", 2)).toBe(500n);
-    expect(undecimalize("007.5", 2)).toBe(750n);
+    expect(undecimalize("1.233", { decimals: 2 })).toBe(1233n);
+    expect(undecimalize("1.233", 2)).toBe(1233n);
+    expect(undecimalize("1.23")).toBe(123n);
     expect(undecimalize("1")).toBe(1n);
     expect(undecimalize("1", { decimals: 0 })).toBe(1n);
     expect(undecimalize("1", 0)).toBe(1n);
@@ -109,47 +144,39 @@ describe("undecimalize()", () => {
 
     expect(undecimalize("-129.8379183", { decimals: 9 })).toBe(-129837918300n);
     expect(undecimalize("-129.8379183", 9)).toBe(-129837918300n);
-    expect(undecimalize("-0.5", 1)).toBe(-5n);
+    expect(undecimalize("-129.8379183")).toBe(-1298379183n);
   });
 
-  it("Should accept a comma as decimal mark by default", () => {
-    expect(undecimalize("1,5", 9)).toBe(1500000000n);
-    expect(undecimalize("0,0011", 9)).toBe(1100000n);
-    expect(undecimalize("-1,5", 1)).toBe(-15n);
+  it("Should trim leading and trailing whitespace", () => {
+    expect(undecimalize("   ", 9)).toBe(0n);
+    expect(undecimalize("1.5 ", 2)).toBe(150n);
+    expect(undecimalize(" 1.5", 2)).toBe(150n);
+    expect(undecimalize(" -1.5", 2)).toBe(-150n);
+    expect(undecimalize("  -1.5  ", 2)).toBe(-150n);
+    expect(undecimalize("\t-0.05\n", 2)).toBe(-5n);
+    expect(undecimalize(" 0,0011 ", { decimals: 9, decimalMark: "," })).toBe(1100000n);
   });
 
   it("Should throw if used with wrong number format", () => {
-    expect(() => undecimalize("12.23.1")).toThrow("Invalid numeric string.");
-    expect(() => undecimalize("1,000.5", 9)).toThrow("Invalid numeric string.");
-    expect(() => undecimalize("abc", 9)).toThrow("Invalid numeric string.");
-    expect(() => undecimalize("1e3", 9)).toThrow("Invalid numeric string.");
-    expect(() => undecimalize("+1", 9)).toThrow("Invalid numeric string.");
-    expect(() => undecimalize("1 000", 9)).toThrow("Invalid numeric string.");
-    expect(() => undecimalize("--1", 9)).toThrow("Invalid numeric string.");
-    expect(() => undecimalize("-", 9)).toThrow("Invalid numeric string.");
-    expect(() => undecimalize(".", 9)).toThrow("Invalid numeric string.");
-    expect(() => undecimalize("1.5", { decimals: 2, decimalMark: "," })).toThrow(
-      "Invalid numeric string."
-    );
+    expect(() => {
+      undecimalize("12.23.1");
+    }).toThrow();
   });
 
-  it("Should truncate decimal places beyond the allowed ones", () => {
-    expect(undecimalize("1.0000000001", 9)).toBe(1000000000n);
-    expect(undecimalize("1.239", 2)).toBe(123n);
-    expect(undecimalize("1.23", 0)).toBe(1n);
-    expect(undecimalize("-129.8379183", 0)).toBe(-129n);
+  it("Should not mutate the caller's options object", () => {
+    const options = { decimals: 2 };
+    expect(undecimalize("1.23", options)).toBe(123n);
+    expect(options).toEqual({ decimals: 2 });
   });
 
-  it("Should keep all decimal places if decimals is undefined", () => {
-    expect(undecimalize("1.23")).toBe(123n);
-    expect(undecimalize("-129.8379183")).toBe(-1298379183n);
-    expect(undecimalize("1,5", { decimalMark: "," })).toBe(15n);
+  it("Should accept a frozen options object", () => {
+    const options = Object.freeze({ decimals: 2 });
+    expect(undecimalize("1.23", options)).toBe(123n);
   });
 
-  it("Should not mutate the options object", () => {
-    const options = {};
-    undecimalize("1", options);
-    expect(options).toEqual({});
+  it("Should accept frozen options relying on defaults", () => {
+    const options = Object.freeze({});
+    expect(undecimalize("1.23", options)).toBe(123n);
   });
 });
 

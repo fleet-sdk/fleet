@@ -244,9 +244,9 @@ Parses a decimal string, such as user input, into base units. See [Amounts and D
 function undecimalize(input: string, options?: number | { decimals?: number; decimalMark?: string }): bigint
 ```
 
-- `options`: the number of decimals, or an object with `decimals` (if omitted, every decimal place is kept, so `undecimalize("1.23")` is `123n`) and `decimalMark` (default: either `.` or `,`).
-- **Returns** the amount in base units. Decimal places beyond `decimals` are truncated, so `undecimalize("1.239", 2)` is `123n`. An empty or blank string returns `0n`.
-- **Throws** if the input isn't a decimal number: digits, an optional leading `-`, and at most one decimal mark.
+- `options`: the number of decimals, or an object with `decimals` (if omitted, every decimal place is kept, so `undecimalize("1.23")` is `123n`) and `decimalMark` (default: `.`).
+- **Returns** the amount in base units. Decimal places beyond `decimals` are not truncated, so `undecimalize("1.239", 2)` is `1239n`; limit the input to `decimals` places first. An empty or blank string returns `0n`.
+- **Throws** if the input has more than one decimal mark. Other non-digit characters are stripped, not rejected, so validate user input first.
 
 **Example**
 
@@ -254,7 +254,7 @@ function undecimalize(input: string, options?: number | { decimals?: number; dec
 import { undecimalize } from "@fleet-sdk/common";
 
 undecimalize("2.5", 9); // 2500000000n
-undecimalize("2,5", 9); // 2500000000n
+undecimalize("2,5", { decimals: 9, decimalMark: "," }); // 2500000000n
 ```
 
 #### percent()

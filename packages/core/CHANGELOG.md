@@ -1,5 +1,62 @@
 # @fleet-sdk/core
 
+## 0.13.0-beta.0
+
+### Minor Changes
+
+- acb4e76: Support custom `valuePerByte` setting in `TransactionBuilder` for change boxes
+- e466ffd: **Behavior change:** enforce the minimum box value for ERG-only and isolated ERG change boxes. Builds that previously produced dust change now select additional inputs, or throw `InsufficientInputs` when none are available
+- 85386ae: **Behavior change:** require Node.js 22 or later
+- e466ffd: Add `OutputBuilder.clone()`. `TransactionBuilder.build()` no longer mutates the provided outputs
+
+### Patch Changes
+
+- 129c247: Fix accumulative selection picking the same box more than once when it contains duplicate token IDs
+- e466ffd: Throw `MalformedTransaction` when building a transaction without inputs or outputs
+- fb4acae: Validate payload length and network in `ErgoMessage.decode()`, and reject hashes that are not 32 bytes long in the `ErgoMessage` constructor
+- fb4acae: Fix `InputsCollection` ignoring the `index` option when adding inputs
+- 5eb5554: Throw a `RangeError` on invalid sizes in `TransactionBuilderSettings.setMaxTokensPerChangeBox()`
+- e466ffd: Reject EIP-4 minting from outside of the minting box when `tokenId` is omitted
+- e466ffd: Fix underestimated minimum box value of token change boxes and of minting outputs with default EIP-4 registers
+- 470b8e9: Fix `ErgoAddress.toP2SH()` hashing the full ErgoTree instead of the proposition bytes, which produced addresses whose boxes cannot be spent. Constant-segregated trees now throw, as their P2SH hash cannot be derived from the raw tree bytes
+- e466ffd: Keep the minting input selected as the first input when inputs are re-selected to cover change
+- 129c247: Reject non-positive token amounts when minting with `OutputBuilder` and in `TransactionBuilder.burnTokens()`
+- fb4acae: Reject encoded message hashes (`ADH`), unknown address types, invalid networks, and P2SH hashes that are not 24 bytes long in address validation. `validateAddress()` now returns `false` instead of throwing on malformed strings
+- 0410725: Fix `TokensCollection` minting metadata pointing to the wrong token after other tokens are inserted or removed
+- e466ffd: Throw `InsufficientInputs` when the selected inputs can't cover the ERG or token targets, instead of returning an unbalanced transaction or crashing with unrelated errors
+- 8987a14: Improve build outputs
+- e466ffd: Allow a creation height of `0` when estimating output size
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [c165482]
+- Updated dependencies [fb4acae]
+- Updated dependencies [c165482]
+- Updated dependencies [af58b9b]
+- Updated dependencies [85386ae]
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [db334b0]
+- Updated dependencies [9f5f342]
+- Updated dependencies [c165482]
+- Updated dependencies [fb4acae]
+- Updated dependencies [ae07531]
+- Updated dependencies [6f02602]
+- Updated dependencies [c4fdc69]
+- Updated dependencies [67b70cc]
+- Updated dependencies [c85087f]
+- Updated dependencies [962f445]
+- Updated dependencies [3e82da2]
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [482fe12]
+- Updated dependencies [8987a14]
+  - @fleet-sdk/serializer@0.13.0-beta.0
+  - @fleet-sdk/common@0.13.0-beta.0
+  - @fleet-sdk/crypto@0.13.0-beta.0
+
 ## 0.12.0
 
 ### Minor Changes

@@ -1,4 +1,5 @@
 import { _0n, _7n, _127n, _128n, ensureBigInt } from "@fleet-sdk/common";
+import { MAX_U32, MAX_U64 } from "./numRanges";
 import type { SigmaByteReader } from "./sigmaByteReader";
 import type { SigmaByteWriter } from "./sigmaByteWriter";
 
@@ -22,11 +23,16 @@ export function writeVLQ(writer: SigmaByteWriter, value: number): SigmaByteWrite
   if (value < 0) {
     throw new RangeError("Variable Length Quantity not supported for negative numbers.");
   }
+  if (value > MAX_U32) {
+    throw new RangeError(`Value ${value} is out of range for an unsigned 32-bit integer`);
+  }
 
+  // Divide instead of shifting: JS bitwise operators truncate to 32 bits, so
+  // `>>` corrupts every value >= 2^31.
   let val = value;
   do {
-    let lower7bits = val & 0x7f;
-    val >>= 7;
+    let lower7bits = val % 128;
+    val = Math.floor(val / 128);
     if (val > 0) lower7bits |= 0x80;
     writer.write(lower7bits);
   } while (val > 0);
@@ -50,9 +56,15 @@ export function readVLQ(reader: SigmaByteReader): number {
 
   do {
     lower7bits = reader.readByte();
-    value |= (lower7bits & 0x7f) << shift;
+    // Multiply instead of shifting: JS bitwise operators truncate to 32 bits,
+    // so `<<` corrupts every value >= 2^31.
+    value += (lower7bits & 0x7f) * 2 ** shift;
     shift += 7;
   } while ((lower7bits & 0x80) !== 0);
+
+  if (value > MAX_U32) {
+    throw new RangeError(`Value ${value} is out of range for an unsigned 32-bit integer`);
+  }
 
   return value;
 }
@@ -69,6 +81,9 @@ export function writeBigVLQ(writer: SigmaByteWriter, value: bigint): SigmaByteWr
   if (value === _0n) return writer.write(0);
   if (value < _0n) {
     throw new RangeError("Variable Length Quantity not supported for negative numbers");
+  }
+  if (value > MAX_U64) {
+    throw new RangeError(`Value ${value} is out of range for an unsigned 64-bit integer`);
   }
 
   let val = value;
@@ -98,6 +113,13 @@ export function readBigVLQ(reader: SigmaByteReader): bigint {
     lower7bits = BigInt(reader.readByte());
     value |= (lower7bits & _127n) << shift;
     shift += _7n;
+
+    // The reference `getULong` reads at most 10 bytes (shifts 0..63) and
+    // returns a 64-bit value: longer encodings are an error there, and a
+    // 10-byte encoding whose value exceeds 2^64 - 1 does not round-trip.
+    if (shift > 70n || value > MAX_U64) {
+      throw new RangeError(`Value ${value} is out of range for an unsigned 64-bit integer`);
+    }
   } while ((lower7bits & _128n) !== _0n);
 
   return value;

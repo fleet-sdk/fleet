@@ -2,8 +2,9 @@ import type { Box } from "@fleet-sdk/common";
 import { SAFE_MIN_BOX_VALUE } from "@fleet-sdk/core";
 import { hex } from "@fleet-sdk/crypto";
 import { blake2b256, randomBytes } from "@fleet-sdk/crypto";
-import { serializeBox } from "@fleet-sdk/serializer";
-import { AvlTree$, type BlockchainStateContext, GroupElement$ } from "sigmastate-js/main";
+import { SigmaByteWriter, serializeBox } from "@fleet-sdk/serializer";
+import { AvlTree, type BlockchainStateContext, GroupElement$ } from "sigmastate-js/main";
+import { BLOCK_TIME_MS } from "./constants";
 
 type MockBoxOptions = Partial<Omit<Box<bigint>, "boxId">> & {
   ergoTree: string;
@@ -32,8 +33,6 @@ export function mockUTxO(mock: MockBoxOptions): Box<bigint> {
 function getRandomId() {
   return hex.encode(randomBytes(32));
 }
-
-const BLOCK_TIME = 2;
 
 export type HeaderMockingOptions = {
   parentId?: string;
@@ -65,24 +64,21 @@ export type Header = {
 
 export function mockHeaders(count: number, options?: HeaderMockingOptions) {
   const headers = new Array<Header>(count);
-  const height = (options?.fromHeight ?? 0) + count;
-  const timestamp = options?.fromTimestamp ? new Date(options.fromTimestamp) : new Date();
+  const height = options?.fromHeight ?? count;
+  const timestamp = options?.fromTimestamp ?? Date.now();
   const version = options?.version ?? 3;
   let parentId = options?.parentId || getRandomId();
 
-  for (let i = 0; i < count; i++) {
-    const id = getRandomId();
-    if (i > 0) timestamp.setMinutes(timestamp.getMinutes() - BLOCK_TIME);
-
-    headers[i] = {
-      id,
+  for (let i = count - 1; i >= 0; i--) {
+    const header = {
       parentId,
       version,
-      height: height - i,
+      // chains can start below `count`, but negative heights are not serializable
+      height: Math.max(height - i, 0),
       adProofsRoot: "094a38dca68383996db603b11d7a4a2c2ca2cfd45946208c89fdcf73fa4bed2f",
       stateRoot: "6c64d4ffdf34b31b81c8fbb7cebb78ce12f5c7e5c61864c6523bf1481c8011c619",
       transactionsRoot: "0c9778e550d39b8423a2247a73a05169369054ef6edaf30f2842b223ed3cc450",
-      timestamp: timestamp.getTime(),
+      timestamp: timestamp - i * BLOCK_TIME_MS,
       nBits: 118081018,
       extensionHash: "33c61204c775128d6d19754d9be6b4c7ab06a2af7d8f95e6662df476a394be51",
       powSolutions: {
@@ -94,25 +90,67 @@ export function mockHeaders(count: number, options?: HeaderMockingOptions) {
       votes: "000000"
     };
 
-    parentId = id;
+    parentId = calcHeaderId(header);
+    headers[i] = { id: parentId, ...header };
   }
 
-  return headers.reverse();
+  return headers;
 }
+
+/**
+ * Calculates the header id as the hash of the serialized header. Sigmastate
+ * derives ids by itself and requires `parentId`s to match them.
+ */
+function calcHeaderId(header: Omit<Header, "id">): string {
+  const { powSolutions: pow } = header;
+  const writer = new SigmaByteWriter(512)
+    .write(header.version)
+    .writeHex(header.parentId)
+    .writeHex(header.adProofsRoot)
+    .writeHex(header.transactionsRoot)
+    .writeHex(header.stateRoot)
+    .writeBigUInt(BigInt(header.timestamp))
+    .writeHex(header.extensionHash)
+    .writeHex(header.nBits.toString(16).padStart(8, "0"))
+    .writeUInt(header.height)
+    .writeHex(header.votes);
+
+  if (header.version === 1) {
+    // Autolykos v1, the trailing zero is the length of the always empty `d`
+    writer.writeHex(pow.pk).writeHex(pow.w).writeHex(pow.n).write(0);
+  } else {
+    // the leading zero is the length of the unparsed bytes
+    writer.write(0).writeHex(pow.pk).writeHex(pow.n);
+  }
+
+  return hex.encode(blake2b256(writer.toBytes()));
+}
+
+// sigmastate-js typings don't declare the constructor parameters
+const AvlTreeConstructor = AvlTree as unknown as new (
+  digest: string,
+  insertAllowed: boolean,
+  updateAllowed: boolean,
+  removeAllowed: boolean,
+  keyLength: number,
+  valueLengthOpt: number | undefined
+) => AvlTree;
 
 export function mockBlockchainStateContext(options?: BlockchainContextMockingOptions) {
   const headers = mockHeaders((options?.headers?.quantity ?? 10) + 1, options?.headers).map(
     (h) => ({
       ...h,
       ADProofsRoot: h.adProofsRoot,
-      stateRoot: AvlTree$.fromDigest(h.stateRoot),
+      stateRoot: new AvlTreeConstructor(h.stateRoot, true, true, true, 32, undefined),
       timestamp: BigInt(h.timestamp),
       nBits: BigInt(h.nBits),
       extensionRoot: h.extensionHash,
       minerPk: GroupElement$.fromPointHex(h.powSolutions.pk),
       powOnetimePk: GroupElement$.fromPointHex(h.powSolutions.w),
       powNonce: h.powSolutions.n,
-      powDistance: BigInt(h.powSolutions.d)
+      powDistance: BigInt(h.powSolutions.d),
+      // not in sigmastate-js typings, but required when converting headers
+      unparsedBytes: ""
     })
   );
 

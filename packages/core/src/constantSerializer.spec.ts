@@ -91,3 +91,13 @@ describe("Serialize -> Parse roundtrip", () => {
     expect(SParse(SConstant(SSigmaProp(SGroupElement(value))))).toEqual(value);
   });
 });
+
+describe("SParse: Coll item-type parse-time rejection", () => {
+  it("rejects a Coll[T]() constant", () => {
+    // constant bytes of the R4 register of SANTA Box vector
+    // stypetortype-r4-collt-v0#1 (Box.stypeToRType_sites.json,
+    // santa repo, commit 990350f7a4023462d006391e6dfda74f9b2ba728)
+    // — JVM: errored
+    expect(() => SParse("0c67015400")).toThrowError(/Parsing error: Coll element type/);
+  });
+});

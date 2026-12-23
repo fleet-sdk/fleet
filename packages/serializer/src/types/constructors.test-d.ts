@@ -142,9 +142,9 @@ describe("Constructor proxies types", () => {
     SColl(SShort, "");
     // @ts-expect-error elements should be number[]
     SColl(SShort, {});
-    // @ts-expect-error elements should be boolean[][]
     SColl(SColl(SBool), [
       [true, false],
+      // @ts-expect-error elements should be boolean[][]
       [false, "true"]
     ]);
   });

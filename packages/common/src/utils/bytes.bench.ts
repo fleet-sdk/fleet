@@ -1,10 +1,9 @@
 import { bench, describe } from "vitest";
 import { isHex } from "./bytes";
 
-const HEX_PATTERN = /^[0-9A-Fa-f]+$/s;
-function isHexRegex(value?: string) {
+function isHexNumber(value?: string) {
   if (!value || value.length % 2) return false;
-  return HEX_PATTERN.test(value);
+  return !Number.isNaN(Number(value.startsWith("0x") ? value : `0x${value}`));
 }
 
 const HEX_CHARSET = new Set("0123456789abcdefABCDEF");
@@ -19,22 +18,26 @@ function isHexChar(value: string) {
   return true;
 }
 
+// Vary the inputs and consume the results, otherwise the JIT can optimize the
+// measured calls away and report misleading numbers.
+const HEX_CHARS = "0123456789abcdef";
+const inputs = Array.from({ length: 1024 }, (_, i) => {
+  let value = "";
+  for (let j = 0; j < 72; j++) value += HEX_CHARS[Math.floor(Math.random() * 16)];
+  return i % 2 === 0 ? value : `${value}tt`;
+});
+
+function countValid(check: (value: string) => boolean) {
+  let count = 0;
+  for (const input of inputs) {
+    if (check(input)) count++;
+  }
+
+  if (count !== inputs.length / 2) throw new Error("Unexpected number of valid hex strings.");
+}
+
 describe("Hex string checking", () => {
-  const validHex = "0008cd026dc059d64a50d0dbf07755c2c4a4e557e3df8afa7141868b3ab200643d437ee7";
-  const invalidHex = "0008cd026dc059d64a50d0dbf07755c2c4a4e557e3df8afa7141868b3ab200643d437ee7tt";
-
-  bench("Using charset", () => {
-    isHexChar(validHex);
-    isHexChar(invalidHex);
-  });
-
-  bench("Using regex", () => {
-    isHexRegex(validHex);
-    isHexRegex(invalidHex);
-  });
-
-  bench("Using number constructor", () => {
-    isHex(validHex);
-    isHex(invalidHex);
-  });
+  bench("Using charset", () => countValid(isHexChar));
+  bench("Using number constructor", () => countValid(isHexNumber));
+  bench("Current implementation (regex)", () => countValid(isHex));
 });

@@ -1,4 +1,4 @@
-import { type Box, isEmpty } from "@fleet-sdk/common";
+import { type Box, isEmpty, isUndefined } from "@fleet-sdk/common";
 import type { AvlTreeData } from "../serializers/avlTreeSerializer";
 import { SConstant } from "../sigmaConstant";
 import type { SType } from "./base";
@@ -21,9 +21,10 @@ export type ByteInput = Uint8Array | string;
 
 export type SConstructor<T = unknown, S extends SType = SType | SCollType<SType>> = (arg?: T) => S;
 
-// biome-ignore lint/suspicious/noExplicitAny: <explanation>
+// oxlint-disable-next-line typescript/no-explicit-any
 type Any = any;
 
+// oxlint-disable-next-line typescript/prefer-function-type -- constructor signature
 type Constructable<T = Any> = { new (...args: Any): T };
 type GenericProxyArgs<R> = R extends (...args: Any) => unknown ? Parameters<R> : [];
 
@@ -123,7 +124,7 @@ type SColl = {
 export const SColl = genericProxy<SCollType, SColl>(SCollType, (target, _, args) => {
   const [type, elements] = args;
   const elementsType = type();
-  if (!elements) return () => new target(elementsType);
+  if (isUndefined(elements)) return () => new target(elementsType);
 
   return new SConstant(new target(elementsType), elements);
 });

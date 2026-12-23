@@ -27,6 +27,8 @@ export const BLOCKCHAIN_PARAMETERS: BlockchainParameters = {
   dataInputCost: 100,
   outputCost: 197,
   maxBlockCost: 8001091,
+  softForkStartingHeight: undefined,
+  softForkVotesCollected: undefined,
   blockVersion: 3
 };
 
@@ -60,7 +62,7 @@ export function execute(
   }
 
   const params = ensureDefaults(parameters, {
-    context: mockBlockchainStateContext(),
+    context: parameters?.context ?? mockBlockchainStateContext(),
     parameters: BLOCKCHAIN_PARAMETERS,
     network: Network.Mainnet,
     baseCost: 0

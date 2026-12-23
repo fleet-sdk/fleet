@@ -383,4 +383,58 @@ describe("JSON object construction", () => {
       "Constant with name 'non-existing' not found."
     );
   });
+
+  it("Should reject replacing an ambiguous duplicate constant name", () => {
+    const tree = ErgoTree.from({
+      header: "10",
+      expressionTree: "d10101",
+      constants: [
+        { name: "same", value: "0402", type: "Int" },
+        { name: "same", value: "0404", type: "Int" },
+        { name: "same", value: "0406", type: "Int" }
+      ]
+    });
+
+    expect(() => tree.replaceConstant("same", SInt(3))).to.throw(
+      "Ambiguous constant name 'same'. Use its index."
+    );
+
+    tree.replaceConstant(0, SInt(3));
+    expect(tree.constants.map((c) => c.data)).to.deep.equal([3, 2, 3]);
+  });
+
+  it("Should write zero constant count when segregated constants are omitted", () => {
+    const unsized = ErgoTree.from({ header: "10", expressionTree: "d10101" });
+    expect(unsized.toHex()).to.be.equal("1000d10101");
+    expect(unsized.constants).to.be.empty;
+
+    const sized = ErgoTree.from({ header: "18", expressionTree: "d10101" });
+    expect(sized.toHex()).to.be.equal("180400d10101");
+    expect(sized.bytes[1]).to.be.equal(sized.bytes.length - 2);
+    expect(sized.constants).to.be.empty;
+  });
+
+  it("Should frame exact decoded constant and expression byte lengths", () => {
+    for (const header of ["1a", "0x1a"]) {
+      const tree = ErgoTree.from({
+        header,
+        expressionTree: "d17300",
+        constants: [{ value: "0402", type: "Int" }]
+      });
+      expect(tree.toHex()).to.be.equal("1a06010402d17300");
+      expect(tree.bytes[1]).to.be.equal(tree.bytes.length - 2);
+      expect(tree.constants[0].data).to.be.equal(1);
+    }
+  });
+});
+
+describe("Coll item-type parse-time rejection", () => {
+  it("rejects a tree with a segregated Coll[T] constant", () => {
+    // SANTA vector: vectors/wire/v5/authored/ErgoTree.stypeToRType_sites.json
+    // (santa repo, commit 990350f7a4023462d006391e6dfda74f9b2ba728),
+    // entry stypetortype-seg-collt-empty-sized-v0#11 — JVM: errored
+    const tree = new ErgoTree("180d010c67015400d193b173000400");
+
+    expect(() => tree.constants).toThrowError(/Parsing error: Coll element type/);
+  });
 });

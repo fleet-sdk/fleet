@@ -137,6 +137,23 @@ describe("ErgoScript Compiler", () => {
     expect(() => compile(mainnetScript, { network: "mainnet" })).not.to.throw();
   });
 
+  it("Should accept Network enum values and undefined for network option", () => {
+    const mainnetTree = compile(mainnetScript, { network: Network.Mainnet });
+    expect(ErgoAddress.decode(mainnetTree.encode()).network).to.be.equal(Network.Mainnet);
+
+    const testnetTree = compile(testnetScript, { network: Network.Testnet });
+    expect(ErgoAddress.decode(testnetTree.encode()).network).to.be.equal(Network.Testnet);
+
+    const defaultTree = compile(mainnetScript, { network: undefined });
+    expect(ErgoAddress.decode(defaultTree.encode()).network).to.be.equal(Network.Mainnet);
+  });
+
+  it.each(["mainet", "", "MAINNET", 99])("Should throw for invalid network (%s)", (network) => {
+    expect(() => {
+      compile(mainnetScript, { network } as unknown as CompilerOptions);
+    }).to.throw(`Invalid network: '${String(network)}'.`);
+  });
+
   it("Should use default if no compiler options is set", () => {
     const { version, segregateConstants } = compilerDefaults;
 
@@ -149,13 +166,34 @@ describe("ErgoScript Compiler", () => {
     );
   });
 
-  it("Should throw if version is greater than max supported", () => {
-    expect(() =>
-      compile("sigmaProp(HEIGHT > 100)", {
-        version: 10
-      } as unknown as CompilerOptions)
-    ).to.throw("Version should be lower than 8, got 10");
+  it.each([
+    { version: 1, hex: "19090104c801d191a37300" },
+    { version: 2, hex: "1a090104c801d191a37300" },
+    { version: 3, hex: "1b090104c801d191a37300" }
+  ] as const)("Should compile to ErgoTree v$version", ({ version, hex }) => {
+    const tree = compile("sigmaProp(HEIGHT > 100)", { version });
+
+    expect(tree.version).to.be.equal(version);
+    expect(tree.hasSize).to.be.true;
+    expect(tree.hasSegregatedConstants).to.be.true;
+    expect(tree.toHex()).to.be.equal(hex);
   });
+
+  it("Should compile v3-only features only when targeting ErgoTree v3", () => {
+    const script = `sigmaProp(unsignedBigInt("5") > unsignedBigInt("3"))`;
+
+    expect(compile(script, { version: 3 }).version).to.be.equal(3);
+    expect(() => compile(script, { version: 2 })).to.throw();
+  });
+
+  it.each([-1, 1.5, 4, 7, 8, 10, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "Should throw if version is unsupported (%s)",
+    (version) => {
+      expect(() => {
+        compile("sigmaProp(HEIGHT > 100)", { version } as unknown as CompilerOptions);
+      }).to.throw(`Unsupported version: expected an integer from 0 to 3, got ${version}.`);
+    }
+  );
 });
 
 describe("Compiler constants map parsing", () => {

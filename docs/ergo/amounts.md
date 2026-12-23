@@ -66,7 +66,7 @@ decimalize(1_500_000_000n, 9); // "1.5", for display
 undecimalize("1.5", 9); // 1500000000n, from user input
 ```
 
-[`decimalize()`](/api/common#decimalize) also inserts thousands separators. [`undecimalize()`](/api/common#undecimalize) accepts `.` or `,` as the decimal mark, drops digits beyond the asset's decimals, and throws for text that isn't a number. Any decimal library also works; what matters is that the conversion happens once, at the edge.
+[`decimalize()`](/api/common#decimalize) also inserts thousands separators. [`undecimalize()`](/api/common#undecimalize) expects `.` as the decimal mark unless you set `decimalMark`. It doesn't reject non-numeric text or extra decimal places, so validate user input first. Any decimal library also works; what matters is that the conversion happens once, at the edge.
 
 ::: warning Never use `parseFloat()` for amounts
 For a token with 2 decimals, `parseFloat("2.3") * 100` is `229.99999999999997`, and truncating it gives 229 base units instead of 230. Parse text straight into a `bigint`.

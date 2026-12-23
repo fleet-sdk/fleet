@@ -1,6 +1,6 @@
 {
   "name": "@fleet-sdk/ageusd-plugin",
-  "version": "0.1.23",
+  "version": "0.2.0-beta.0",
   "description": "AgeUSD protocol plugin for Fleet SDK.",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -42,7 +42,7 @@
     "build": "tsdown --config ../../tsdown.config.ts"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "files": [
     "src",

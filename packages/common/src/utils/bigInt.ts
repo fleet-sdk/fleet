@@ -23,56 +23,60 @@ export function ensureBigInt(number: NumberLike): bigint {
 
 type ParsingOptions = {
   /**
-   * Number of decimals. If undefined, all decimal places are kept.
+   * Number of decimals.
    */
   decimals?: number;
 
   /**
-   * Decimal mark char.
-   * Default: either `.` or `,`
+   * Thousand mark char.
+   * Default: `.`
    */
   decimalMark?: string;
 };
-
-const DIGITS_PATTERN = /^\d*$/;
-const DEFAULT_DECIMAL_MARKS = /[.,]/;
 
 /**
  * Parse a decimal string into a bigint with options
  * @param input
  * @param options
- * Decimal places beyond `options.decimals` are truncated; if `options.decimals`
- * is undefined, all decimal places are kept. Empty or blank strings return `0n`.
- * @throws if `input` is not a valid decimal number.
  *
  * @example
  * undecimalize("129.8379183", { decimals: 9 }) // 129837918300n
  * undecimalize("1", { decimals: 2 }) // 100n
  * undecimalize("1", 2) // 100n
- * undecimalize("1,5", 2) // 150n
- * undecimalize("1.239", 2) // 123n
- * undecimalize("1.239") // 1239n
  */
 export function undecimalize(input: string, options?: ParsingOptions | number): bigint {
-  const value = input?.trim();
-  if (!value) return _0n;
+  if (!input) return _0n;
+  input = input.trim();
+  if (!input) return _0n;
 
-  const opt = typeof options === "number" ? { decimals: options } : options;
-  const decimals = opt?.decimals;
-  const fragments = value.split(opt?.decimalMark || DEFAULT_DECIMAL_MARKS);
-  if (fragments.length > 2) throw new Error("Invalid numeric string.");
+  const parsedOptions = typeof options === "number" ? { decimals: options } : options;
+  const decimals = parsedOptions?.decimals || 0;
+  const decimalMark = parsedOptions?.decimalMark || ".";
 
-  let [integer, decimal = ""] = fragments;
-  const negative = integer.startsWith("-");
-  if (negative) integer = integer.slice(1);
-
-  if ((!integer && !decimal) || !DIGITS_PATTERN.test(integer) || !DIGITS_PATTERN.test(decimal)) {
+  const fragments = input.split(decimalMark);
+  if (fragments.length > 2) {
     throw new Error("Invalid numeric string.");
   }
 
-  if (decimals !== undefined) decimal = decimal.slice(0, decimals).padEnd(decimals, "0");
-  const result = BigInt((integer || "0") + decimal);
-  return negative ? -result : result;
+  let [integer, decimal] = fragments;
+  integer = removeLeadingZeros(integer);
+  const negative = integer.startsWith("-") ? "-" : "";
+
+  if (!decimal) {
+    decimal = "0".repeat(decimals);
+  } else if (decimal.length < decimals) {
+    decimal = decimal.padEnd(decimals, "0");
+  }
+
+  return BigInt(negative + _stripNonDigits(integer + decimal));
+}
+
+/**
+ * Strip all non-digits from a string
+ * @param value
+ */
+function _stripNonDigits(value: string): string {
+  return value.replace(/\D/g, "");
 }
 
 type FormattingOptions = {
@@ -108,15 +112,22 @@ export function decimalize(value: Amount, options?: FormattingOptions | number):
     return value.toString();
   }
 
-  options = typeof options === "number" ? { decimals: options } : options;
-  options.decimals = options.decimals || 0;
-  options.decimalMark = options.decimalMark || ".";
+  const parsedOptions = typeof options === "number" ? { decimals: options } : options;
+  const decimals = parsedOptions.decimals || 0;
+  const decimalMark = parsedOptions.decimalMark || ".";
 
-  const pow = _10n ** BigInt(options.decimals);
-  const integer = value / pow;
-  const decimal = value - integer * pow;
+  const isNegative = value < _0n;
+  const abs = isNegative ? -value : value;
+  const pow = _10n ** BigInt(decimals);
+  const integer = abs / pow;
+  const decimal = abs - integer * pow;
+  const formatted = buildFormattedDecimal(integer.toString(10), decimal.toString(10), {
+    ...parsedOptions,
+    decimals,
+    decimalMark
+  });
 
-  return buildFormattedDecimal(integer.toString(10), decimal.toString(10), options);
+  return isNegative ? `-${formatted}` : formatted;
 }
 
 /**
@@ -160,6 +171,14 @@ function stripTrailingZeros(value: string): string {
   }
 
   return value.replace(/\.?0+$/, "");
+}
+
+function removeLeadingZeros(value: string): string {
+  if (!value.startsWith("0")) {
+    return value;
+  }
+
+  return value.replace(/^0+\.?/, "");
 }
 
 /**

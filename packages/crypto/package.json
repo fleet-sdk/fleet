@@ -1,6 +1,6 @@
 {
   "name": "@fleet-sdk/crypto",
-  "version": "0.11.0",
+  "version": "0.13.0-beta.0",
   "description": "Ergo blockchain crypto primitives.",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -33,12 +33,12 @@
     "build": "tsdown --config ../../tsdown.config.ts"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "dependencies": {
     "@fleet-sdk/common": "workspace:^",
-    "@noble/hashes": "^2.0.1",
-    "@scure/base": "^2.0.0"
+    "@noble/hashes": "^2.5.1",
+    "@scure/base": "2.3.0"
   },
   "files": [
     "dist",

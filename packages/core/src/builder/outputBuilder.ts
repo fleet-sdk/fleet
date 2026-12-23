@@ -1,5 +1,4 @@
 import {
-  assert,
   type Amount,
   type Box,
   type BoxCandidate,
@@ -43,7 +42,7 @@ const DUMB_TOKEN_ID = "000000000000000000000000000000000000000000000000000000000
 
 export class OutputBuilder {
   readonly #address: ErgoAddress;
-  readonly #tokens: TokensCollection;
+  #tokens: TokensCollection;
   #value!: bigint;
   #valueEstimator?: BoxValueEstimationCallback;
   #creationHeight?: number;
@@ -150,6 +149,10 @@ export class OutputBuilder {
   }
 
   mintToken(token: NewToken<Amount>): OutputBuilder {
+    if (ensureBigInt(token.amount) <= _0n) {
+      throw new RangeError("Minting token amount must be greater than zero.");
+    }
+
     this.assets.mint(token);
     return this;
   }
@@ -182,24 +185,31 @@ export class OutputBuilder {
     return this;
   }
 
+  clone(): OutputBuilder {
+    const copy = new OutputBuilder(
+      this.#valueEstimator ?? this.#value,
+      this.#address,
+      this.#creationHeight
+    )
+      .setAdditionalRegisters(this.#registers)
+      .setFlags(this.#flags);
+
+    copy.#tokens = this.#tokens.clone();
+
+    return copy;
+  }
+
   build(transactionInputs?: UnsignedInput[] | Box<Amount>[]): ErgoBoxCandidate {
     if (!areRegistersDenselyPacked(this.#registers)) throw new InvalidRegistersPacking();
 
-    let tokens: TokenAmount<bigint>[];
-    if (this.minting) {
-      const mintingTokenId = transactionInputs ? transactionInputs[0]?.boxId : undefined;
-      tokens = this.assets.toArray(mintingTokenId);
-
-      if (isEmpty(this.additionalRegisters)) {
-        this.setAdditionalRegisters({
-          R4: SColl(SByte, utf8.decode(this.minting.name || "")),
-          R5: SColl(SByte, utf8.decode(this.minting.description || "")),
-          R6: SColl(SByte, utf8.decode(this.minting.decimals?.toString() || "0"))
-        });
-      }
-    } else {
-      tokens = this.assets.toArray().filter((x) => x.amount > _0n);
+    const minting = this.minting;
+    if (minting && minting.amount <= _0n) {
+      throw new Error("A minted token must have a positive amount.");
     }
+
+    const tokens = this.assets.toArray(transactionInputs?.[0]?.boxId).filter((x) => x.amount > _0n);
+
+    this.#registers = this.#resolveRegisters();
 
     if (isUndefined(this.creationHeight)) throw new UndefinedCreationHeight();
 
@@ -216,17 +226,34 @@ export class OutputBuilder {
   }
 
   estimateSize(value = SAFE_MIN_BOX_VALUE): number {
-    assert(!!this.creationHeight, "Creation height must be set");
+    if (isUndefined(this.creationHeight)) {
+      throw new Error("Creation height must be set");
+    }
 
     const plainBoxObject: BoxCandidate<bigint> = {
       value,
       ergoTree: this.ergoTree,
       creationHeight: this.creationHeight,
       assets: this.#tokens.toArray(DUMB_TOKEN_ID),
-      additionalRegisters: this.additionalRegisters
+      additionalRegisters: this.#resolveRegisters()
     };
 
     return estimateBoxSize(plainBoxObject);
+  }
+
+  /**
+   * Returns the registers the box will be built with: the ones explicitly set or, if there
+   * are none and a token is being minted, the EIP-4 token metadata.
+   */
+  #resolveRegisters(): NonMandatoryRegisters {
+    const minting = this.minting;
+    if (!minting || !isEmpty(this.#registers)) return this.#registers;
+
+    return {
+      R4: SColl(SByte, utf8.decode(minting.name || "")).toHex(),
+      R5: SColl(SByte, utf8.decode(minting.description || "")).toHex(),
+      R6: SColl(SByte, utf8.decode(minting.decimals?.toString() || "0")).toHex()
+    };
   }
 }
 

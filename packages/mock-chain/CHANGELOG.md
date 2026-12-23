@@ -1,5 +1,80 @@
 # @fleet-sdk/mock-chain
 
+## 0.13.0-beta.0
+
+### Minor Changes
+
+- 85386ae: **Behavior change:** require Node.js 22 or later
+- d9da181: **Behavior change:** calculate the ids of mocked headers from their contents, as required by `sigmastate-js@0.6`. Custom contexts passed to `execute()` must follow the same rule and include `unparsedBytes` in each header, or be created with `mockBlockchainStateContext()`
+- ccc2203: **Behavior change:** `mockHeaders()` now returns headers from newest to oldest, with each `parentId` pointing to the header one block below, instead of chaining them in reverse
+- ccc2203: **Behavior change:** contracts executed by `MockChain` now see `HEIGHT` equal to `chain.height`, instead of `chain.height + 1`, and the current chain timestamp, instead of one 20 minutes behind
+- d9da181: Bump `sigmastate-js` to `0.6.3`
+
+### Patch Changes
+
+- ccc2203: Fix the return type of `MockChain.addParty()` to `NonKeyedMockChainParty` when called with an ErgoTree
+- ccc2203: Set the actual `transactionId`, `index` and `boxId` on boxes created by `MockChain.execute()`
+- ccc2203: Merge partial blockchain `parameters` passed to `MockChain` with the defaults, instead of dropping the omitted ones
+- 9a570f2: Bump `diff` to `v8`
+- c713c99: Fix `MockChain.execute()` removing outputs from the caller's transaction object
+- 8987a14: Improve build outputs
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [c165482]
+- Updated dependencies [acb4e76]
+- Updated dependencies [fb4acae]
+- Updated dependencies [129c247]
+- Updated dependencies [c165482]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [fb4acae]
+- Updated dependencies [af58b9b]
+- Updated dependencies [85386ae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [5eb5554]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [db334b0]
+- Updated dependencies [470b8e9]
+- Updated dependencies [e466ffd]
+- Updated dependencies [e466ffd]
+- Updated dependencies [129c247]
+- Updated dependencies [5eb5554]
+- Updated dependencies [5eb5554]
+- Updated dependencies [5eb5554]
+- Updated dependencies [9f5f342]
+- Updated dependencies [144ce49]
+- Updated dependencies [c165482]
+- Updated dependencies [a4e5179]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [ae07531]
+- Updated dependencies [6f02602]
+- Updated dependencies [c4fdc69]
+- Updated dependencies [67b70cc]
+- Updated dependencies [c85087f]
+- Updated dependencies [4c2ff15]
+- Updated dependencies [0410725]
+- Updated dependencies [962f445]
+- Updated dependencies [3e82da2]
+- Updated dependencies [129c247]
+- Updated dependencies [129c247]
+- Updated dependencies [e466ffd]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [fb4acae]
+- Updated dependencies [5eb5554]
+- Updated dependencies [482fe12]
+- Updated dependencies [8987a14]
+- Updated dependencies [e466ffd]
+  - @fleet-sdk/serializer@0.13.0-beta.0
+  - @fleet-sdk/core@0.13.0-beta.0
+  - @fleet-sdk/common@0.13.0-beta.0
+  - @fleet-sdk/crypto@0.13.0-beta.0
+  - @fleet-sdk/wallet@0.13.0-beta.0
+
 ## 0.12.0
 
 ### Patch Changes

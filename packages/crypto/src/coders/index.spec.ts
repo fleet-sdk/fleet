@@ -18,6 +18,14 @@ describe("Coders smoke tests", () => {
     expect(base58.decode(encodedBase58)).to.be.deep.equal(decodedBase58);
   });
 
+  test("base58 coder roundtrip with payloads larger than 2048 bytes", () => {
+    for (const length of [2049, 4096]) {
+      const bytes = Uint8Array.from({ length }, (_, i) => (i * 31 + 7) % 256);
+
+      expect(base58.decode(base58.encode(bytes))).to.be.deep.equal(bytes);
+    }
+  });
+
   test("base58check coder roundtrip", () => {
     const decodedBase58check = utf8.decode("this is a base58check encoded string");
     const encodedBase58check = "6nURSRrD1s933Ruwq4Gi9XzULMhuRQbX1mYrnY2jknX9pW67uKbADDk";

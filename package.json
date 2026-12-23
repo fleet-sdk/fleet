@@ -3,17 +3,19 @@
   "repository": "github:fleet-sdk/fleet",
   "license": "MIT",
   "type": "module",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "clear": "pnpm -r exec rm -rf dist",
     "fix": "run-s fix:*",
     "test": "run-s test:*",
     "watch:unit": "vitest --no-coverage --reporter=dot",
     "watch:types": "vitest typecheck --reporter=dot",
-    "ci:publish": "pnpm clear && pnpm -r build && changeset publish --provenance",
-    "fix:format": "biome check --formatter-enabled=true --organize-imports-enabled=true --write",
-    "fix:lint": "biome lint --write",
-    "test:lint": "biome lint",
-    "test:format": "biome check --formatter-enabled=true --organize-imports-enabled=true",
+    "ci:publish": "pnpm clear && pnpm -r build && changeset publish",
+    "fix:format": "oxfmt",
+    "fix:lint": "oxlint --fix",
+    "test:lint": "oxlint",
+    "test:format": "oxfmt --check",
+    "test:types": "tsc --noEmit",
     "test:unit": "vitest run --no-coverage --environment=node",
     "test:unit-browser": "vitest run --no-coverage --environment=happy-dom",
     "test:unit-edge": "vitest run --no-coverage --environment=edge-runtime",
@@ -28,39 +30,28 @@
     "snapshot:publish": "pnpm clear && pnpm -r build && changeset publish --no-git-tag --tag snapshot"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
-    "@changesets/cli": "^2.29.8",
+    "@changesets/cli": "^3.2.0",
     "@edge-runtime/vm": "^5.0.0",
     "@fleet-sdk/common": "workspace:^",
     "@fleet-sdk/crypto": "workspace:^",
     "@types/diff": "^7.0.2",
-    "@vitest/coverage-v8": "^4.0.18",
+    "@vitest/coverage-v8": "^4.1.12",
     "ergo-lib-wasm-nodejs": "^0.28.0",
-    "fast-check": "^4.5.3",
-    "happy-dom": "^20.5.2",
+    "fast-check": "^4.11.1",
+    "happy-dom": "^21.0.4",
     "npm-run-all": "^4.1.5",
-    "open-cli": "^8.0.0",
-    "sigmastate-js": "0.4.6",
-    "tsdown": "^0.16.8",
-    "type-fest": "^4.41.0",
-    "typescript": "^5.9.3",
-    "vite-tsconfig-paths": "^5.1.4",
+    "open-cli": "^9.0.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "sigmastate-js": "0.6.3",
+    "tsdown": "^0.23.11",
+    "type-fest": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitepress": "2.0.0-alpha.20",
-    "vitest": "^4.0.18"
+    "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=18",
-    "pnpm": ">=8"
-  },
-  "pnpm": {
-    "requiredScripts": [
-      "build"
-    ],
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ],
-    "overrides": {
-      "tmp@<=0.2.3": ">=0.2.4"
-    }
+    "node": ">=22.18",
+    "pnpm": ">=12"
   }
 }

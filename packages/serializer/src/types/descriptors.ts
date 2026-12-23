@@ -1,6 +1,16 @@
 import type { SType } from "./base";
 import type { SCollType, STupleType } from "./generics";
-import { SAvlTreeType, SBoxType, SUnitType } from "./monomorphics";
+import {
+  SAnyType,
+  SAvlTreeType,
+  SBoxType,
+  SContextType,
+  SGlobalType,
+  SHeaderType,
+  SPreHeaderType,
+  SStringType,
+  SUnitType
+} from "./monomorphics";
 import {
   SBigIntType,
   SBoolType,
@@ -9,7 +19,8 @@ import {
   SIntType,
   SLongType,
   SShortType,
-  SSigmaPropType
+  SSigmaPropType,
+  SUnsignedBigIntType
 } from "./primitives";
 
 export const constructorCode = Object.freeze({
@@ -40,6 +51,12 @@ const collDescriptor = Object.freeze({
   nestedCollTypeCode: typeCodeOf(constructorCode.nestedColl)
 }) satisfies Descriptor;
 
+const optionDescriptor = Object.freeze({
+  code: typeCodeOf(constructorCode.option),
+  embeddable: false,
+  optionCollectionTypeCode: typeCodeOf(constructorCode.optionCollection)
+}) satisfies Descriptor;
+
 const tupleDescriptor = Object.freeze({
   code: typeCodeOf(constructorCode.pairOne),
   embeddable: false,
@@ -51,6 +68,16 @@ const tupleDescriptor = Object.freeze({
   genericTupleTypeCode: typeCodeOf(constructorCode.genericTuple)
 }) satisfies Descriptor;
 
+const typeVarDescriptor = Object.freeze({
+  code: 0x67,
+  embeddable: false
+} as const) satisfies Descriptor;
+
+const funcDescriptor = Object.freeze({
+  code: 0x70,
+  embeddable: false
+} as const) satisfies Descriptor;
+
 export const descriptors = {
   bool: new SBoolType(),
   byte: new SByteType(),
@@ -60,10 +87,20 @@ export const descriptors = {
   bigInt: new SBigIntType(),
   groupElement: new SGroupElementType(),
   sigmaProp: new SSigmaPropType(),
+  unsignedBigInt: new SUnsignedBigIntType(),
   unit: new SUnitType(),
   box: new SBoxType(),
   avlTree: new SAvlTreeType(),
+  any: new SAnyType(),
+  context: new SContextType(),
+  string: new SStringType(),
+  header: new SHeaderType(),
+  preHeader: new SPreHeaderType(),
+  global: new SGlobalType(),
+  typeVar: typeVarDescriptor,
+  func: funcDescriptor,
   coll: collDescriptor,
+  option: optionDescriptor,
   tuple: tupleDescriptor
 } satisfies { [key: string]: Descriptor };
 
@@ -99,6 +136,8 @@ export function getPrimitiveType(typeCode: number) {
       return descriptors.groupElement;
     case descriptors.sigmaProp.code:
       return descriptors.sigmaProp;
+    case descriptors.unsignedBigInt.code:
+      return descriptors.unsignedBigInt;
     default:
       throw new Error(
         `The type code '0x${typeCode.toString(16)}' is not a valid primitive type code.`
