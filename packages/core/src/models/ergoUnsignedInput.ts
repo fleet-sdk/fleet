@@ -10,6 +10,7 @@ import type {
   PlainObjectType,
   UnsignedInput
 } from "@fleet-sdk/common";
+import { FleetError } from "@fleet-sdk/common";
 import type { ConstantInput, OutputBuilder } from "../builder";
 import { UnresolvedContextExtension } from "../errors";
 import { ErgoBox } from "./ergoBox";
@@ -78,12 +79,20 @@ export class ErgoUnsignedInput<
   /**
    * Resolve the callbacks of the context extension
    * @returns a resolved copy, the input itself is not changed
+   * @throws FleetError if a callback doesn't return a value
    */
   resolveContextExtension(context: ContextVarResolutionContext): ErgoUnsignedInput {
     const resolved = new ErgoUnsignedInput(new ErgoBox(this));
     for (const key in this.#extension) {
       const c = this.#extension[key];
-      resolved.setContextExtension({ [key]: typeof c === "function" ? c(context) : c });
+      const value = typeof c === "function" ? c(context) : c;
+      if (!value) {
+        throw new FleetError(
+          `The context extension callback at '${key}' of the input '${this.boxId}' did not return a value.`
+        );
+      }
+
+      resolved.setContextExtension({ [key]: value });
     }
 
     return resolved;

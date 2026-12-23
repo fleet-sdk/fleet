@@ -308,7 +308,7 @@ class ErgoUnsignedInput<R extends NonMandatoryRegisters = NonMandatoryRegisters>
 | --- | --- |
 | `extension` | The context extension, values as hex. Throws `UnresolvedContextExtension` if it has unresolved callbacks. |
 | `setContextExtension(extension)` | Merges context variables. Keys are variable IDs; values are Sigma constants, hex, or [callbacks](#contextvarcallback) resolved by `TransactionBuilder.build()`. Returns the input. |
-| `resolveContextExtension(context)` | Returns a copy with the callbacks resolved. Called by `TransactionBuilder.build()`. |
+| `resolveContextExtension(context)` | Returns a copy with the callbacks resolved. Throws `FleetError` if a callback doesn't return a value. Called by `TransactionBuilder.build()`. |
 | `setContextVars(extension)` | **Deprecated.** Will be removed in 1.0. Use `setContextExtension()`. |
 | `toPlainObject(type)` | Like `ErgoBox`, plus `extension`. Throws `UnresolvedContextExtension` if it has unresolved callbacks. |
 | `toDataInputPlainObject(type)` | The data input representation. |

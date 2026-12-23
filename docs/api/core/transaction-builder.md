@@ -204,7 +204,7 @@ build(): ErgoUnsignedTransaction
   - `NonStandardizedMinting` if a token minted in this transaction appears in more than one output.
   - `InvalidRegistersPacking`, `UndefinedCreationHeight`, or `InsufficientTokenAmount` from an output.
   - `InsufficientBoxValue` if an output, including the fee, holds less than the minimum value for its size.
-  - `NotFoundError` if a context extension callback points at an output that isn't in the transaction.
+  - `NotFoundError` if a context extension callback points at an output that isn't in the transaction, or `FleetError` if it doesn't return a value.
   - `DuplicateInputSelectionError` if a custom strategy selects a box twice.
 
 ### TransactionBuilderSettings

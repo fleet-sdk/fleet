@@ -13,6 +13,7 @@ import {
 } from "@fleet-sdk/serializer";
 import { invalidBoxes, manyTokensBoxes, regularBoxes } from "_test-vectors";
 import { compile } from "packages/compiler/src";
+import * as otherCore from "packages/core/dist";
 import { MockChain, mockUTxO } from "packages/mock-chain/src";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -2107,6 +2108,38 @@ describe("Lazy context extension resolution", () => {
     const tx = newBuilder(newInput()).withDataFrom(dataInput).to(output).build();
 
     expect(tx.dataInputs[0].extension).toEqual({ 0: SInt(0).toHex() });
+  });
+
+  it("Should resolve inputs created by another copy of the package", () => {
+    const output = new otherCore.OutputBuilder(SAFE_MIN_BOX_VALUE, a1.address);
+    const input = new otherCore.ErgoUnsignedInput(
+      mockUTxO({ value: 10n * SAFE_MIN_BOX_VALUE, ergoTree: a1.ergoTree })
+    ).setContextExtension({ 0: "0402", 1: (ctx) => SInt(ctx.outputIndex(output)) });
+
+    const tx = new TransactionBuilder(height)
+      .extend(({ addInputs, addOutputs }) => {
+        // the classes are nominally different, as they have private members
+        addOutputs(output as unknown as OutputBuilder);
+        addOutputs(newOutput(), { index: 0 });
+        addInputs(input);
+      })
+      .sendChangeTo(a2.address)
+      .build();
+
+    expect(tx.inputs[0]).toBeInstanceOf(ErgoUnsignedInput);
+    expect(tx.inputs[0].extension).toEqual({ 0: "0402", 1: SInt(1).toHex() });
+  });
+
+  it("Should throw if a callback doesn't return a value", () => {
+    const input = newInput();
+    const builder = newBuilder(input).to(newOutput());
+
+    for (const value of [undefined, ""]) {
+      input.setContextExtension({ 0: "0402", 7: () => value as string });
+      expect(() => builder.build()).toThrow(
+        `The context extension callback at '7' of the input '${input.boxId}' did not return a value.`
+      );
+    }
   });
 
   it("Should let a contract find the output by its index", () => {

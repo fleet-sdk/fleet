@@ -20,7 +20,7 @@ export class InputsCollection extends Collection<ErgoUnsignedInput, Box<Amount>>
   }
 
   protected override _map(input: Box<Amount> | ErgoUnsignedInput): ErgoUnsignedInput {
-    return input instanceof ErgoUnsignedInput ? input : new ErgoUnsignedInput(input);
+    return isUnsignedInput(input) ? input : new ErgoUnsignedInput(input);
   }
 
   protected override _addOne(box: Box<Amount>, options?: CollectionAddOptions): number {
@@ -54,4 +54,12 @@ export class InputsCollection extends Collection<ErgoUnsignedInput, Box<Amount>>
     this._items.splice(index, 1);
     return this.length;
   }
+}
+
+/**
+ * Checks the shape instead of using `instanceof`, which fails for inputs created by another
+ * loaded copy of this package. Copying those would throw if they have unresolved callbacks.
+ */
+function isUnsignedInput(input: Box<Amount> | ErgoUnsignedInput): input is ErgoUnsignedInput {
+  return "resolveContextExtension" in input;
 }

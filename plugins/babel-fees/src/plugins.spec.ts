@@ -75,6 +75,27 @@ describe("Babel Swap Plugin", () => {
     expect(tx.outputs[outputIndex].ergoTree).toBe(babelBox.ergoTree);
   });
 
+  it("Should be reusable across builders", () => {
+    const babelBox = first(babelBoxes);
+    const plugin = BabelSwapPlugin(babelBox, {
+      tokenId: "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04",
+      amount: 5n
+    });
+
+    const newBuilder = () =>
+      new TransactionBuilder(height)
+        .from(regularBoxes)
+        .extend(plugin)
+        .payMinFee()
+        .sendChangeTo(changeAddress);
+
+    const [builderA, builderB] = [newBuilder(), newBuilder()];
+    const tx = builderA.build();
+    builderB.build();
+
+    expect(builderA.build().toEIP12Object()).toEqual(tx.toEIP12Object());
+  });
+
   it("Should fail if invalid babel box is added", () => {
     const nonBabelBox = regularBoxes[1];
 

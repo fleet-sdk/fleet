@@ -20,8 +20,8 @@ export function BabelSwapPlugin(babelBox: Box<Amount>, token: TokenAmount<Amount
     );
   }
 
-  const input = new ErgoUnsignedInput(babelBox);
-  const changeAmount = input.value - ensureBigInt(token.amount) * getTokenPrice(babelBox);
+  const changeAmount =
+    ensureBigInt(babelBox.value) - ensureBigInt(token.amount) * getTokenPrice(babelBox);
 
   if (changeAmount < SAFE_MIN_BOX_VALUE) {
     throw new Error(
@@ -30,6 +30,8 @@ export function BabelSwapPlugin(babelBox: Box<Amount>, token: TokenAmount<Amount
   }
 
   return ({ addInputs, addOutputs }) => {
+    // created on each run, so builders sharing this plugin don't share the context extension
+    const input = new ErgoUnsignedInput(babelBox);
     const output = OutputBuilder.from(input)
       .setValue(changeAmount)
       .addTokens(token)
