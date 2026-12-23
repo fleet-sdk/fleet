@@ -215,4 +215,21 @@ describe("Sigma Writer", () => {
       .writeChecksum(10, sha256);
     expect(customHashFn.toBytes()).to.be.deep.equal(concatBytes(bytes, shaHash.subarray(0, 10)));
   });
+
+  it.each([0, 1, 127, 128, 255])("Should write a u8-prefixed array of %i items", (length) => {
+    const items = Array.from({ length }, (_, i) => i);
+    const bytes = new SigmaByteWriter(256)
+      .writeU8PrefixedArray(items, (w, x) => w.write(x))
+      .toBytes();
+
+    // length must be a single unsigned byte, not a VLQ
+    expect(bytes).toEqual(Uint8Array.from([length, ...items]));
+  });
+
+  it("Should reject u8-prefixed arrays with more than 255 items", () => {
+    const items = new Array(256).fill(0);
+    expect(() =>
+      new SigmaByteWriter(512).writeU8PrefixedArray(items, (w, x) => w.write(x))
+    ).toThrow("Array length 256 exceeds maximum 255.");
+  });
 });

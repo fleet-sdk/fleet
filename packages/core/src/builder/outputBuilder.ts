@@ -187,8 +187,12 @@ export class OutputBuilder {
 
     let tokens: TokenAmount<bigint>[];
     if (this.minting) {
+      if (this.minting.amount <= _0n) {
+        throw new Error("A minted token must have a positive amount.");
+      }
+
       const mintingTokenId = transactionInputs ? transactionInputs[0]?.boxId : undefined;
-      tokens = this.assets.toArray(mintingTokenId);
+      tokens = this.assets.toArray(mintingTokenId).filter((x) => x.amount > _0n);
 
       if (isEmpty(this.additionalRegisters)) {
         this.setAdditionalRegisters({

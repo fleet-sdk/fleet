@@ -145,4 +145,14 @@ describe("Sigma byte reader", () => {
     expect(reader.readRemainingBytes()).toEqual(u8a([0x02, 0x03, 0x04]));
     expect(reader.readRemainingBytes()).toEqual(new Uint8Array(0)); // no bytes left
   });
+
+  it.each([0, 1, 127, 128, 255])("should read a u8-prefixed array of %i items", (length) => {
+    const items = Array.from({ length }, (_, i) => i);
+    const reader = new SigmaByteReader(u8a([length, ...items]));
+
+    expect(reader.readU8PrefixedArray((r, i) => [r.readByte(), i])).toEqual(
+      items.map((x) => [x, x])
+    );
+    expect(reader.isEmpty).toBe(true);
+  });
 });
