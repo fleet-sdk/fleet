@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "trailingComma": "none",
+  "sortImports": {
+    "newlinesBetween": false,
+    "partitionByNewline": true
+  },
+  "ignorePatterns": [
+    "**/coverage/**",
+    "**/dist/**",
+    "packages/_test-vectors/mockedGraphQLBoxResponses.json",
+    "packages/_test-vectors/mockedGraphQLTxResponse.json",
+    "**/package.json",
+    "**/*.md",
+    "**/*.{yml,yaml}"
+  ]
+}

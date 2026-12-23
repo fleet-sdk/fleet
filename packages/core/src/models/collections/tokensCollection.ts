@@ -23,7 +23,7 @@ export type OutputToken<T extends Amount = Amount> = {
   amount: T;
 };
 
-type MintingData = { index: number; metadata: NewToken<Amount> };
+type MintingData = { item: OutputToken<bigint>; metadata: NewToken<Amount> };
 
 export class TokensCollection extends Collection<OutputToken<bigint>, OutputToken> {
   #minting: MintingData | undefined;
@@ -38,10 +38,10 @@ export class TokensCollection extends Collection<OutputToken<bigint>, OutputToke
   }
 
   public get minting(): NewToken<bigint> | undefined {
-    if (!this.#minting) return undefined;
+    if (!this.#minting || !this._items.includes(this.#minting.item)) return undefined;
     return {
       ...this.#minting.metadata,
-      amount: this._items[this.#minting.index].amount
+      amount: this.#minting.item.amount
     };
   }
 
@@ -71,12 +71,15 @@ export class TokensCollection extends Collection<OutputToken<bigint>, OutputToke
   }
 
   public mint(token: NewToken<Amount>): number {
-    if (isDefined(this.#minting)) {
+    if (isDefined(this.minting)) {
       throw new FleetError("Only one minting token is allowed per transaction.");
     }
 
+    // If a token with the same id already exists, the amount is summed into it and it becomes
+    // the minting item; otherwise the minting item is the newly appended one.
+    const existing = this._items.find((x) => x.tokenId === token.tokenId);
     const len = super.add({ tokenId: token.tokenId, amount: token.amount });
-    this.#minting = { index: len - 1, metadata: token };
+    this.#minting = { item: existing ?? this._items[len - 1], metadata: token };
     return this.length;
   }
 

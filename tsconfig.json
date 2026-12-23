@@ -18,8 +18,8 @@
     "pretty": true,
     "lib": ["ESNext", "DOM"],
     "typeRoots": ["node_modules/@types"],
-    "baseUrl": ".",
     "paths": {
+      "packages/*": ["./packages/*"],
       "_test-vectors": ["./packages/_test-vectors/"]
     }
   },

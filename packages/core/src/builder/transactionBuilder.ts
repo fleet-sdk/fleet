@@ -35,12 +35,7 @@ import {
 import { NonStandardizedMinting } from "../errors/nonStandardizedMinting";
 import { ErgoAddress, InputsCollection, OutputsCollection, TokensCollection } from "../models";
 import { ErgoUnsignedTransaction } from "../models/ergoUnsignedTransaction";
-import {
-  BOX_VALUE_PER_BYTE,
-  OutputBuilder,
-  SAFE_MIN_BOX_VALUE,
-  estimateMinBoxValue
-} from "./outputBuilder";
+import { OutputBuilder, SAFE_MIN_BOX_VALUE, estimateMinBoxValue } from "./outputBuilder";
 import { type FleetPluginContext, createPluginContext } from "./pluginContext";
 import { BoxSelector } from "./selector";
 import { TransactionBuilderSettings } from "./transactionBuilderSettings";
@@ -332,7 +327,8 @@ export class TransactionBuilder {
         changeAddress,
         creationHeight: this.#creationHeight,
         tokens: [],
-        maxTokensPerBox: this.settings.maxTokensPerChangeBox
+        maxTokensPerBox: this.settings.maxTokensPerChangeBox,
+        valuePerByte: this.settings.valuePerByte
       });
 
       const getMinRequiredNanoErgs = (change: BoxSummary): bigint => {
@@ -341,7 +337,8 @@ export class TransactionBuilder {
             changeAddress,
             creationHeight: this.#creationHeight,
             tokens: change.tokens,
-            maxTokensPerBox: this.settings.maxTokensPerChangeBox
+            maxTokensPerBox: this.settings.maxTokensPerChangeBox,
+            valuePerByte: this.settings.valuePerByte
           });
 
           if (this.settings.shouldIsolateErgOnChange && change.nanoErgs > tokensMinValue) {
@@ -370,7 +367,10 @@ export class TransactionBuilder {
       if (some(change.tokens)) {
         const chunkedTokens = chunk(change.tokens, this.#settings.maxTokensPerChangeBox);
         for (const tokens of chunkedTokens) {
-          const output = new OutputBuilder(estimateMinBoxValue(), changeAddress)
+          const output = new OutputBuilder(
+            estimateMinBoxValue(this.#settings.valuePerByte),
+            changeAddress
+          )
             .setCreationHeight(this.#creationHeight)
             .addTokens(tokens)
             .setFlags({ change: true });
@@ -489,11 +489,12 @@ type ChangeEstimationParams = {
   creationHeight: number;
   tokens: TokenAmount<bigint>[];
   maxTokensPerBox: number;
+  valuePerByte: bigint;
 };
 
 function estimateMinChangeValue(params: ChangeEstimationParams): bigint {
   const size = BigInt(estimateChangeSize(params));
-  return size * BOX_VALUE_PER_BYTE;
+  return size * params.valuePerByte;
 }
 
 function estimateChangeSize({
