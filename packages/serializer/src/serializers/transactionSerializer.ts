@@ -155,26 +155,26 @@ function readRawInput(
   const proofLength = reader.readUInt();
   const proofBytes = proofLength > 0 ? hex.encode(reader.readBytes(proofLength)) : null;
 
-  const extStart = reader.cursor;
   const extensionLength = reader.readI8();
   if (extensionLength < 0) {
     throw new Error(`Negative amount of context extension values: ${extensionLength}.`);
   }
-  const extension: Record<string, string> = {};
+  // SigmaState hashes the parsed entries: a repeated key counts once, with its last value at its
+  // first position. A Map does the same and keeps wire order, while an object sorts the keys.
+  // Above 4 distinct keys SigmaState uses hash map order, which is not reproduced here.
+  const extension = new Map<number, string>();
   for (let i = 0; i < extensionLength; i++) {
     const key = reader.readI8();
     if (key < 0) {
       throw new Error(`Negative id of context extension variable: ${key}.`);
     }
-    extension[key] = SConstant.from(reader).toHex();
+    extension.set(key, SConstant.from(reader).toHex());
   }
-  const extEnd = reader.cursor;
 
-  // Preserve exact wire extension byte order (without JS Object.keys re-sorting) for txId hashing
   unsignedWriter
     .writeBytes(boxIdBytes)
     .write(0)
-    .writeBytes(reader.bytes.subarray(extStart, extEnd));
+    .writeU8PrefixedArray([...extension], (w, [key, value]) => w.write(key).writeHex(value));
 
-  return { boxId, proofBytes, extension };
+  return { boxId, proofBytes, extension: Object.fromEntries(extension) };
 }
