@@ -10,36 +10,15 @@ const N = Point.CURVE().n;
 const BLAKE2B_256_DIGEST_LEN = 32;
 const ERGO_SOUNDNESS_BYTES = 24;
 const ERGO_SCHNORR_SIG_LEN = BLAKE2B_256_DIGEST_LEN + ERGO_SOUNDNESS_BYTES;
-const MAX_ITERATIONS = 100;
 
 /**
  * Generates a Schnorr signature for the given message using the provided secret key.
  * @param message - The message to be signed.
  * @param secretKey - The secret key used for signing.
  * @returns The generated signature.
- * @throws FleetError if the signature generation fails after the maximum number of iterations.
+ * @throws If the secret key is invalid, or if the generated signature fails verification.
  */
-export function sign(message: Uint8Array, secretKey: Uint8Array) {
-  for (let i = 0; i < MAX_ITERATIONS; i++) {
-    const signature = genSignature(message, secretKey);
-    /* v8 ignore else -- @preserve */
-    if (signature) return signature;
-  }
-
-  // This branch is ignored in the coverage report because it depends on randomness.
-  /* v8 ignore next -- @preserve */
-  throw new FleetError("Failed to generate signature");
-}
-
-/**
- * Generates a Schnorr signature for the given message using the provided secret key.
- *
- * @param message - The message to be signed.
- * @param secretKey - The secret key used for signing.
- * @returns The generated signature as a Uint8Array, or undefined if the verification fails.
- * @throws Error if failed to generate commitment.
- */
-export function genSignature(message: Uint8Array, secretKey: Uint8Array): undefined | Uint8Array {
+export function sign(message: Uint8Array, secretKey: Uint8Array): Uint8Array {
   const sk = bigintBE.encode(secretKey);
   const pk = G.multiply(sk).toBytes();
   const ephemeral = secp256k1.utils.randomSecretKey();
@@ -55,9 +34,9 @@ export function genSignature(message: Uint8Array, secretKey: Uint8Array): undefi
   const z = umod(sk * c + k, N);
   const signature = encodeProof(c, z);
 
-  // The next line is ignored in the coverage report because it depends on randomness.
+  // Safeguard against releasing a faulty signature, unreachable under correct arithmetic.
   /* v8 ignore next -- @preserve */
-  if (!verify(message, signature, pk)) return;
+  if (!verify(message, signature, pk)) throw new FleetError("Failed to generate signature");
 
   return signature;
 }

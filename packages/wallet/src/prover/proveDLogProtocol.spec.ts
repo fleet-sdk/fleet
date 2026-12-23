@@ -105,3 +105,17 @@ it("encodes full-width proof fields and rejects out-of-range scalars and zero co
 it("left-pads both fields independently", () => {
   expect(hex.encode(encodeProof(1n, 2n))).toBe(`${"00".repeat(23)}01${"00".repeat(31)}02`);
 });
+
+it("uses a fresh nonce for each signature", () => {
+  const key = secp256k1.utils.randomSecretKey();
+  const message = Uint8Array.of(1);
+
+  expect(sign(message, key)).not.toEqual(sign(message, key));
+});
+
+it("throws when signing with an out-of-range secret key", () => {
+  const message = Uint8Array.of(1);
+
+  expect(() => sign(message, new Uint8Array(32))).toThrow();
+  expect(() => sign(message, new Uint8Array(32).fill(255))).toThrow();
+});
