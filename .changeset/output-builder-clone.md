@@ -1,5 +1,5 @@
 ---
-"@fleet-sdk/core": patch
+"@fleet-sdk/core": minor
 ---
 
-Add `OutputBuilder.clone()` and stop `TransactionBuilder.build()` from mutating the provided outputs
+Add `OutputBuilder.clone()`. `TransactionBuilder.build()` no longer mutates the provided outputs

@@ -36,7 +36,7 @@ export class ErgoBoxCandidate<R extends NonMandatoryRegisters = NonMandatoryRegi
         tokenId: asset.tokenId,
         amount: asset.amount.toString()
       })),
-      additionalRegisters: this.additionalRegisters
+      additionalRegisters: { ...this.additionalRegisters }
     };
   }
 }

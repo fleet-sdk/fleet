@@ -27,14 +27,7 @@ export class SigmaByteReader {
   }
 
   readArray<T>(readFn: (reader: SigmaByteReader, index: number) => T): Array<T> {
-    const length = this.readUInt();
-    const items = new Array<T>(length);
-
-    for (let i = 0; i < length; i++) {
-      items[i] = readFn(this, i);
-    }
-
-    return items;
+    return this.#readItems(this.readUInt(), readFn);
   }
 
   /**
@@ -42,7 +35,10 @@ export class SigmaByteReader {
    * {@link readArray}, which expects a VLQ-encoded length.
    */
   readU8PrefixedArray<T>(readFn: (reader: SigmaByteReader, index: number) => T): Array<T> {
-    const length = this.readByte();
+    return this.#readItems(this.readByte(), readFn);
+  }
+
+  #readItems<T>(length: number, readFn: (reader: SigmaByteReader, index: number) => T): Array<T> {
     const items = new Array<T>(length);
 
     for (let i = 0; i < length; i++) {

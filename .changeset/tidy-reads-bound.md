@@ -2,4 +2,4 @@
 "@fleet-sdk/serializer": patch
 ---
 
-fix(serializer): throw on out-of-bounds reads in SigmaByteReader instead of returning undefined or truncated data
+Throw on out-of-bounds reads in `SigmaByteReader` and on writes exceeding the `SigmaByteWriter` capacity, instead of silently truncating data

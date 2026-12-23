@@ -529,9 +529,9 @@ describe("Not implemented types", () => {
 
   it("Should fail when trying to deserialize a not implemented type", () => {
     const unimplementedType = { code: 0x66, embeddable: false } as unknown as SGroupElementType;
-    expect(() => dataSerializer.deserialize(unimplementedType, new SigmaByteReader([0]))).to.throw(
-      "Parsing error: '0x66' type not implemented."
-    );
+    expect(() =>
+      dataSerializer.deserialize(unimplementedType, new SigmaByteReader(Uint8Array.from([0])))
+    ).to.throw("Parsing error: '0x66' type not implemented.");
   });
 
   it("Should fail when trying to deserialize empty bytes", () => {

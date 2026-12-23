@@ -96,7 +96,7 @@ describe("collection base", () => {
     const collection = new MockCollection();
     collection.add([1, 2, 3]);
 
-    collection.add(Object.freeze([10, 20]), { index: 2 });
+    collection.add(Object.freeze([10, 20]) as number[], { index: 2 });
 
     expect(collection.toArray()).toEqual([1, 2, 10, 20, 3]);
   });

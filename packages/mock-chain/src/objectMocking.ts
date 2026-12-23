@@ -4,6 +4,7 @@ import { hex } from "@fleet-sdk/crypto";
 import { blake2b256, randomBytes } from "@fleet-sdk/crypto";
 import { SigmaByteWriter, serializeBox } from "@fleet-sdk/serializer";
 import { AvlTree, type BlockchainStateContext, GroupElement$ } from "sigmastate-js/main";
+import { BLOCK_TIME_MS } from "./constants";
 
 type MockBoxOptions = Partial<Omit<Box<bigint>, "boxId">> & {
   ergoTree: string;
@@ -32,8 +33,6 @@ export function mockUTxO(mock: MockBoxOptions): Box<bigint> {
 function getRandomId() {
   return hex.encode(randomBytes(32));
 }
-
-const BLOCK_TIME_MS = 120_000;
 
 export type HeaderMockingOptions = {
   parentId?: string;
@@ -127,12 +126,22 @@ function calcHeaderId(header: Omit<Header, "id">): string {
   return hex.encode(blake2b256(writer.toBytes()));
 }
 
+// sigmastate-js typings don't declare the constructor parameters
+const AvlTreeConstructor = AvlTree as unknown as new (
+  digest: string,
+  insertAllowed: boolean,
+  updateAllowed: boolean,
+  removeAllowed: boolean,
+  keyLength: number,
+  valueLengthOpt: number | undefined
+) => AvlTree;
+
 export function mockBlockchainStateContext(options?: BlockchainContextMockingOptions) {
   const headers = mockHeaders((options?.headers?.quantity ?? 10) + 1, options?.headers).map(
     (h) => ({
       ...h,
       ADProofsRoot: h.adProofsRoot,
-      stateRoot: new AvlTree(h.stateRoot, true, true, true, 32, undefined),
+      stateRoot: new AvlTreeConstructor(h.stateRoot, true, true, true, 32, undefined),
       timestamp: BigInt(h.timestamp),
       nBits: BigInt(h.nBits),
       extensionRoot: h.extensionHash,

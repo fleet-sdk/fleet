@@ -12,7 +12,6 @@ import {
   RECOMMENDED_MIN_FEE_VALUE,
   type TokenAmount,
   _0n,
-  byteSizeOf,
   chunk,
   ensureBigInt,
   first,
@@ -21,11 +20,10 @@ import {
   isHex,
   isUndefined,
   some,
+  sumBy,
   utxoDiff,
   utxoSum
 } from "@fleet-sdk/common";
-import { utf8 } from "@fleet-sdk/crypto";
-import { SByte, SColl, estimateVLQSize } from "@fleet-sdk/serializer";
 import {
   InsufficientInputs,
   InvalidInput,
@@ -35,7 +33,11 @@ import {
 import { NonStandardizedMinting } from "../errors/nonStandardizedMinting";
 import { ErgoAddress, InputsCollection, OutputsCollection, TokensCollection } from "../models";
 import { ErgoUnsignedTransaction } from "../models/ergoUnsignedTransaction";
-import { OutputBuilder, SAFE_MIN_BOX_VALUE, estimateMinBoxValue } from "./outputBuilder";
+import {
+  type BoxValueEstimationCallback,
+  OutputBuilder,
+  estimateMinBoxValue
+} from "./outputBuilder";
 import { type FleetPluginContext, createPluginContext } from "./pluginContext";
 import { BoxSelector } from "./selector";
 import { TransactionBuilderSettings } from "./transactionBuilderSettings";
@@ -271,18 +273,7 @@ export class TransactionBuilder {
 
     const outputs = new OutputsCollection(
       this.outputs.toArray().map((output) => {
-        const prepared = output.clone();
-        prepared.setCreationHeight(this.#creationHeight, { replace: false });
-
-        if (prepared.minting && isEmpty(prepared.additionalRegisters)) {
-          prepared.setAdditionalRegisters({
-            R4: SColl(SByte, utf8.decode(prepared.minting.name || "")),
-            R5: SColl(SByte, utf8.decode(prepared.minting.description || "")),
-            R6: SColl(SByte, utf8.decode(prepared.minting.decimals?.toString() || "0"))
-          });
-        }
-
-        return prepared;
+        return output.clone().setCreationHeight(this.#creationHeight, { replace: false });
       })
     );
 
@@ -312,7 +303,6 @@ export class TransactionBuilder {
 
     if (isDefined(this.#changeAddress)) {
       const changeAddress = this.#changeAddress;
-      const changeBoxes: OutputBuilder[] = [];
       const firstInputId = inputs[0].boxId;
       const manualMintingTokenId = target.tokens.some((x) => x.tokenId === firstInputId)
         ? firstInputId
@@ -323,23 +313,25 @@ export class TransactionBuilder {
         selector.ensureInclusion(manualMintingTokenId);
       }
 
-      const minErgChangeValue = estimateMinChangeValue({
-        changeAddress,
-        creationHeight: this.#creationHeight,
-        tokens: [],
-        maxTokensPerBox: this.settings.maxTokensPerChangeBox,
-        valuePerByte: this.settings.valuePerByte
-      });
+      const createChangeBox = (
+        value: Amount | BoxValueEstimationCallback,
+        tokens: TokenAmount<bigint>[] = []
+      ) =>
+        new OutputBuilder(value, changeAddress, this.#creationHeight)
+          .addTokens(tokens)
+          .setFlags({ change: true });
+
+      const minChangeValue = estimateMinBoxValue(this.settings.valuePerByte);
+      const createTokenChangeBoxes = (tokens: TokenAmount<bigint>[]) =>
+        chunk(tokens, this.settings.maxTokensPerChangeBox).map((x) =>
+          createChangeBox(minChangeValue, x)
+        );
+
+      const minErgChangeValue = createChangeBox(minChangeValue).value;
 
       const getMinRequiredNanoErgs = (change: BoxSummary): bigint => {
         if (some(change.tokens)) {
-          const tokensMinValue = estimateMinChangeValue({
-            changeAddress,
-            creationHeight: this.#creationHeight,
-            tokens: change.tokens,
-            maxTokensPerBox: this.settings.maxTokensPerChangeBox,
-            valuePerByte: this.settings.valuePerByte
-          });
+          const tokensMinValue = sumBy(createTokenChangeBoxes(change.tokens), (x) => x.value);
 
           if (this.settings.shouldIsolateErgOnChange && change.nanoErgs > tokensMinValue) {
             return tokensMinValue + minErgChangeValue;
@@ -364,29 +356,12 @@ export class TransactionBuilder {
         minRequiredNanoErgs = getMinRequiredNanoErgs(change);
       }
 
-      if (some(change.tokens)) {
-        const chunkedTokens = chunk(change.tokens, this.#settings.maxTokensPerChangeBox);
-        for (const tokens of chunkedTokens) {
-          const output = new OutputBuilder(
-            estimateMinBoxValue(this.#settings.valuePerByte),
-            changeAddress
-          )
-            .setCreationHeight(this.#creationHeight)
-            .addTokens(tokens)
-            .setFlags({ change: true });
-
-          change.nanoErgs -= output.value;
-          changeBoxes.push(output);
-        }
-      }
+      const changeBoxes = createTokenChangeBoxes(change.tokens);
+      change.nanoErgs -= sumBy(changeBoxes, (x) => x.value);
 
       if (change.nanoErgs > _0n) {
         if (!changeBoxes.length || this.settings.shouldIsolateErgOnChange) {
-          changeBoxes.unshift(
-            new OutputBuilder(change.nanoErgs, changeAddress)
-              .setCreationHeight(this.#creationHeight)
-              .setFlags({ change: true })
-          );
+          changeBoxes.unshift(createChangeBox(change.nanoErgs));
         } else {
           const firstChangeBox = first(changeBoxes);
           firstChangeBox.setValue(firstChangeBox.value + change.nanoErgs);
@@ -480,54 +455,4 @@ export class TransactionBuilder {
 
 function isCollectionLike<T>(obj: unknown): obj is CollectionLike<T> {
   return (obj as CollectionLike<T>).toArray !== undefined;
-}
-
-const MAX_UINT16_VALUE = 65535;
-
-type ChangeEstimationParams = {
-  changeAddress: ErgoAddress;
-  creationHeight: number;
-  tokens: TokenAmount<bigint>[];
-  maxTokensPerBox: number;
-  valuePerByte: bigint;
-};
-
-function estimateMinChangeValue(params: ChangeEstimationParams): bigint {
-  const size = BigInt(estimateChangeSize(params));
-  return size * params.valuePerByte;
-}
-
-function estimateChangeSize({
-  changeAddress,
-  creationHeight,
-  tokens,
-  maxTokensPerBox
-}: ChangeEstimationParams): number {
-  const neededBoxes = Math.max(1, Math.ceil(tokens.length / maxTokensPerBox));
-  let size = 0;
-  size += estimateVLQSize(SAFE_MIN_BOX_VALUE);
-  size += byteSizeOf(changeAddress.ergoTree);
-  size += estimateVLQSize(creationHeight);
-  size += estimateVLQSize(0); // empty registers length
-  size += 32; // BLAKE 256 hash length
-  size += estimateVLQSize(MAX_UINT16_VALUE);
-
-  size = size * neededBoxes;
-
-  for (const token of tokens) {
-    size += byteSizeOf(token.tokenId) + estimateVLQSize(token.amount);
-  }
-
-  if (tokens.length > maxTokensPerBox) {
-    if (tokens.length % maxTokensPerBox > 0) {
-      size += estimateVLQSize(maxTokensPerBox) * Math.floor(tokens.length / maxTokensPerBox);
-      size += estimateVLQSize(tokens.length % maxTokensPerBox);
-    } else {
-      size += estimateVLQSize(maxTokensPerBox) * neededBoxes;
-    }
-  } else {
-    size += estimateVLQSize(tokens.length);
-  }
-
-  return size;
 }

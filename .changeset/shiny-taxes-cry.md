@@ -2,4 +2,4 @@
 "@fleet-sdk/wallet": patch
 ---
 
-Bump `@noble/curves` to `v2`
+Bump `@noble/curves`, `@scure/bip32` and `@scure/bip39` to `v2`
