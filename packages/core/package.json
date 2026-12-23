@@ -1,6 +1,6 @@
 {
   "name": "@fleet-sdk/core",
-  "version": "0.13.0-beta.1",
+  "version": "0.13.0-beta.2",
   "description": "Fleet SDK core library",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",

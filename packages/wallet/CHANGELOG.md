@@ -1,5 +1,15 @@
 # @fleet-sdk/wallet
 
+## 0.13.0-beta.2
+
+### Patch Changes
+
+- 2f7a3f7: Fix `ErgoHDKey#isNeutered()` narrowing the key to `never` when it returns `false`. It now returns a plain `boolean`
+- Updated dependencies [2f7a3f7]
+- Updated dependencies [2f7a3f7]
+  - @fleet-sdk/core@0.13.0-beta.2
+  - @fleet-sdk/serializer@0.13.0-beta.2
+
 ## 0.13.0-beta.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @fleet-sdk/serializer
 
+## 0.13.0-beta.2
+
+### Minor Changes
+
+- 2f7a3f7: Add a `signed` option to `deserializeTransaction()` to choose between signed and unsigned inputs. Without it, a signed transaction with no proofs, such as one that only spends contracts, is returned with unsigned inputs
+
 ## 0.13.0-beta.1
 
 ### Minor Changes
