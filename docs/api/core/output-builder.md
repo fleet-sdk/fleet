@@ -162,7 +162,8 @@ estimateSize(value?: bigint): number
 ```
 
 - **value**: value used for the estimate, default `SAFE_MIN_BOX_VALUE`.
-- **Throws** if no creation height is set.
+
+If no creation height is set, the largest possible one is assumed, so the estimate can be up to 4 bytes larger than the built box, but never smaller because of the height.
 
 #### build()
 

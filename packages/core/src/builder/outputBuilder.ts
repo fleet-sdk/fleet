@@ -42,6 +42,8 @@ export function estimateMinBoxValue(valuePerByte = BOX_VALUE_PER_BYTE): BoxValue
   };
 }
 
+/** Largest height a box can hold (max signed 32-bit integer), 5 bytes when VLQ-encoded. */
+const MAX_CREATION_HEIGHT = 0x7fffffff;
 const DUMB_TOKEN_ID = "0000000000000000000000000000000000000000000000000000000000000000";
 
 export class OutputBuilder {
@@ -237,15 +239,15 @@ export class OutputBuilder {
     );
   }
 
+  /**
+   * Estimates the size of the box in bytes. If the creation height is not set, the largest
+   * possible one is assumed, so the box can't outgrow the estimate once its height is known.
+   */
   estimateSize(value = SAFE_MIN_BOX_VALUE): number {
-    if (isUndefined(this.creationHeight)) {
-      throw new Error("Creation height must be set");
-    }
-
     const plainBoxObject: BoxCandidate<bigint> = {
       value,
       ergoTree: this.ergoTree,
-      creationHeight: this.creationHeight,
+      creationHeight: this.creationHeight ?? MAX_CREATION_HEIGHT,
       assets: this.#tokens.toArray(DUMB_TOKEN_ID),
       additionalRegisters: this.#resolveRegisters()
     };

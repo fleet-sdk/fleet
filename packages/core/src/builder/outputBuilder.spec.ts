@@ -702,13 +702,25 @@ describe("Building", () => {
     expect(candidate.assets).toEqual([{ tokenId: regularBoxes[0].boxId, amount: 100n }]);
   });
 
-  it("Should estimate size when creation height is zero and fail when undefined", () => {
+  it("Should estimate size when creation height is zero", () => {
     const outputAtGenesis = new OutputBuilder(estimateMinBoxValue(), address, 0);
     expect(outputAtGenesis.estimateSize()).toBe(77);
     expect(outputAtGenesis.value).toBe(27720n);
+  });
 
-    const outputWithoutHeight = new OutputBuilder(estimateMinBoxValue(), address);
-    expect(() => outputWithoutHeight.estimateSize()).toThrow("Creation height must be set");
+  it("Should assume the largest creation height on estimation when undefined", () => {
+    const output = new OutputBuilder(estimateMinBoxValue(), address);
+    expect(output.estimateSize()).toBe(81);
+    expect(output.value).toBe(29160n);
+    expect(output.creationHeight).toBeUndefined(); // estimating must not set the height
+    expect(() => output.build()).toThrow(UndefinedCreationHeight);
+
+    const maxHeight = new OutputBuilder(estimateMinBoxValue(), address, 0x7fffffff);
+    expect(output.estimateSize()).toBe(maxHeight.estimateSize());
+
+    // the actual height is used as soon as it's known
+    output.setCreationHeight(height);
+    expect(output.value).toBe(28440n);
   });
 
   it("Should clone output builder without sharing mutable state", () => {
