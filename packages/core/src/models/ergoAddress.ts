@@ -196,7 +196,7 @@ export class ErgoAddress {
   /**
    * Validate an address
    * @param address Address bytes or string
-   * @deprecated Use `validateAddress()` function instead
+   * @deprecated Use `validateAddress()` function instead. It will be removed in v1.0.0.
    */
   public static validate(address: Base58String): boolean {
     return validateAddress(address);

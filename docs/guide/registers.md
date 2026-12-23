@@ -92,7 +92,7 @@ Contracts often store who may act on a box. To store a P2PK address's public key
 import { ErgoAddress } from "@fleet-sdk/core";
 import { SGroupElement, SSigmaProp } from "@fleet-sdk/serializer";
 
-const seller = ErgoAddress.fromBase58("9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW");
+const seller = ErgoAddress.fromBase58("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By");
 const [publicKey] = seller.getPublicKeys();
 
 const sellerProp = SSigmaProp(SGroupElement(publicKey));

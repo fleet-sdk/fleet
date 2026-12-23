@@ -44,7 +44,7 @@ Create a file named `send.ts`. Replace `SENDER` with your own address:
 import { ErgoGraphQLProvider } from "@fleet-sdk/blockchain-providers";
 import { OutputBuilder, TransactionBuilder } from "@fleet-sdk/core";
 
-const SENDER = "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW";
+const SENDER = "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By";
 const RECIPIENT = "9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783j";
 
 const provider = new ErgoGraphQLProvider("https://gql.ergoplatform.com/");
@@ -87,17 +87,17 @@ You'll see a plain object with three parts. Here it is shortened:
 
 ```json
 {
-  "inputs": [{ "boxId": "9adc10f2…", "value": "6578650000", "extension": {} }],
+  "inputs": [{ "boxId": "0c468742…", "value": "727147791663", "extension": {} }],
   "dataInputs": [],
   "outputs": [
     { "value": "1000000000", "ergoTree": "0008cd02f4e6…" },
     { "value": "1100000", "ergoTree": "1005040004000e36…" },
-    { "value": "5577550000", "ergoTree": "0008cd0327d0…" }
+    { "value": "726146691663", "ergoTree": "0008cd03fe06…", "assets": [{ "tokenId": "ac95f000…", "amount": "1" }, …] }
   ]
 }
 ```
 
-The outputs are, in order, the payment to `RECIPIENT`, the miner fee of 0.0011 ERG, and the change returned to `SENDER`. You didn't calculate any of those amounts. Fleet selected enough inputs, added the fee box, and put everything that was left into a change box.
+The outputs are, in order, the payment to `RECIPIENT`, the miner fee of 0.0011 ERG, and the change returned to `SENDER`, including any tokens the spent box held. You didn't calculate any of those amounts. Fleet selected enough inputs, added the fee box, and put everything that was left into a change box.
 
 All amounts are `bigint` values in **nanoERG**, the smallest unit of ERG; [Amounts and Decimals](/ergo/amounts) explains why. The underscores in `1_000_000_000n` are numeric separators that make large numbers readable.
 

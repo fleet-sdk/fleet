@@ -23,14 +23,14 @@ Here is a box as Fleet and most Ergo tools represent it:
 
 ```json
 {
-  "boxId": "9adc10f273d75d83a7433b7365b3658033ef8c3a8e9d11e173ae800db8c1940b",
-  "value": "6578650000",
-  "ergoTree": "0008cd0327d0de042360309ab3cb6be07b30364d128a6ef93a71627c9d88e37e16e4231c",
-  "creationHeight": 1899675,
+  "boxId": "75fb2ed07ba420467fdd422738826c2951973894b1d532cfd9f4ce997cda9997",
+  "value": "1000000000",
+  "ergoTree": "0008cd03fe069cc37c9496306720b313919db2a5de88f6bb83d82fd60522b263e9eb4d06",
+  "creationHeight": 1934884,
   "assets": [],
   "additionalRegisters": {},
-  "transactionId": "47fb5aeb511d84166d237df166412bf09f36ad6557852a9c5592667e3ba30b00",
-  "index": 1
+  "transactionId": "d95796db5f62c37a66edbf7906b2c8aec71de502187c80b6908acea2028c4509",
+  "index": 0
 }
 ```
 

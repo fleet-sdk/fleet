@@ -14,7 +14,7 @@ import { mockUTxO } from "@fleet-sdk/mock-chain";
 import { expect, it } from "vitest";
 
 const MERCHANT = "9gNvAv97W71Wm33GoXgSQBFJxinFubKvE6wh2dEhFTSgYEe783j";
-const CUSTOMER_TREE = "0008cd0327d0de042360309ab3cb6be07b30364d128a6ef93a71627c9d88e37e16e4231c";
+const CUSTOMER_TREE = "0008cd03fe069cc37c9496306720b313919db2a5de88f6bb83d82fd60522b263e9eb4d06";
 
 it("pays the merchant and returns change to the customer", () => {
   const wallet = [mockUTxO({ ergoTree: CUSTOMER_TREE, value: 3_000_000_000n })];

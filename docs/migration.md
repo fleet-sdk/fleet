@@ -81,7 +81,7 @@ Contracts run by `MockChain` see `HEIGHT` equal to `chain.height`; it used to be
 
 ## Replacing Deprecated APIs
 
-These APIs still work but are deprecated, and some are scheduled for removal in 1.0. Each entry shows the replacement.
+These APIs still work but are deprecated, and all of them will be removed in 1.0. Each entry shows the replacement.
 
 ### Register Constants from `@fleet-sdk/core`
 
@@ -132,7 +132,7 @@ Renamed to `setContextExtension()`, with the same arguments.
 
 ### `ErgoHDKey.fromExtendedKey(options)`
 
-Passing key options to `fromExtendedKey()` is deprecated. Use the constructor for options, and keep `fromExtendedKey()` for encoded extended keys:
+Passing key options to `fromExtendedKey()` is deprecated and will stop working in 1.0. Use the constructor for options, and keep `fromExtendedKey()` for encoded extended keys:
 
 <!-- no-typecheck -->
 ```ts

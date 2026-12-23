@@ -15,6 +15,7 @@ type UTxOFilter = {
 
 interface ErgoContextApi {
   get_utxos(filter?: UTxOFilter): Promise<Box<string>[]>;
+  get_balance(tokenId: "all"): Promise<{ tokenId: string; balance: string }[]>;
   get_balance(tokenId?: string): Promise<string>;
   get_change_address(): Promise<string>;
   get_used_addresses(): Promise<string[]>;

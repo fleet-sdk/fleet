@@ -65,7 +65,7 @@ export class SConstant<D = unknown, T extends SType = SType> {
   }
 
   /**
-   * @deprecated use `serialize` instead
+   * @deprecated use `serialize` instead. It will be removed in v1.0.0.
    */
   toBytes(): Uint8Array {
     return this.serialize();
@@ -196,13 +196,13 @@ export function stypeof(value?: ByteInput): SType | undefined {
   }
 }
 
-/** @deprecated use `decode` instead */
+/** @deprecated use `decode` instead. It will be removed in v1.0.0. */
 export function parse<T>(constant: ByteInput): T;
-/** @deprecated use `decode` instead */
+/** @deprecated use `decode` instead. It will be removed in v1.0.0. */
 export function parse<T>(constant: ByteInput, mode: "strict"): T;
-/** @deprecated use `decode` instead */
+/** @deprecated use `decode` instead. It will be removed in v1.0.0. */
 export function parse<T>(constant: ByteInput | undefined, mode: "safe"): T | undefined;
-/** @deprecated use `decode` instead */
+/** @deprecated use `decode` instead. It will be removed in v1.0.0. */
 export function parse<T>(constant: ByteInput | undefined, mode: "strict" | "safe" = "strict") {
   if (mode === "strict") return SConstant.from<T>(constant ?? "").data;
   if (!constant) return;

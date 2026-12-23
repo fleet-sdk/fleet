@@ -50,7 +50,7 @@ Every change box needs its own minimum value, whether it holds tokens or only ER
 
 It also applies to plain payments. If paying would leave less than about 0.00003 ERG as change, the builder adds another input, or throws `InsufficientInputs` if there isn't one. Inputs that match the outputs and fee exactly need no change box.
 
-The minimum is calculated at 360 nanoERG per byte. If the network parameter changes, or you want a margin, set another rate for change boxes:
+The minimum is calculated at 360 nanoERG per byte. If miners vote to change the network parameter, or you want a margin, set another rate for change boxes:
 
 ```ts
 new TransactionBuilder(height).configure((settings) => settings.setValuePerByte(500n));

@@ -54,7 +54,7 @@ And to go the other way, use the `ergoTree` property, as shown when parsing abov
 A P2PK address is a public key with a prefix and a checksum. `getPublicKeys()` extracts the key, which you need when storing an owner in a register or a contract constant:
 
 ```ts
-const [publicKey] = ErgoAddress.fromBase58("9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW").getPublicKeys();
+const [publicKey] = ErgoAddress.fromBase58("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By").getPublicKeys();
 ```
 
 For P2S and P2SH addresses it returns an empty array, because those addresses don't contain a single key.
@@ -71,9 +71,9 @@ const fromKey = ErgoAddress.fromPublicKey(publicKey);
 The same ErgoTree has a different address on each network. Pass the network to `encode()`:
 
 ```ts
-const mainnet = ErgoAddress.fromBase58("9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW");
+const mainnet = ErgoAddress.fromBase58("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By");
 
-mainnet.encode(Network.Testnet); // "3WxrVKLgQTBr6Wth77nSNksUm8Ydt7nXyFpkcAUXkKfQxb4QN648"
+mainnet.encode(Network.Testnet); // "3WzUq2FrrSWdNkBB9QQzGwdPR2yoCGENFNFwQKCtUzYVoriN2FAz"
 ```
 
 When creating an address from an ErgoTree or a public key, the network defaults to mainnet. Pass `Network.Testnet` as the second argument to `fromErgoTree()` or `fromPublicKey()` when working on testnet.

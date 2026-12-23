@@ -205,7 +205,7 @@ function mockUTxO(mock: Partial<Omit<Box<bigint>, "boxId">> & { ergoTree: string
 import { mockUTxO } from "@fleet-sdk/mock-chain";
 
 const box = mockUTxO({
-  ergoTree: "0008cd0327d0de042360309ab3cb6be07b30364d128a6ef93a71627c9d88e37e16e4231c",
+  ergoTree: "0008cd03fe069cc37c9496306720b313919db2a5de88f6bb83d82fd60522b263e9eb4d06",
   value: 5_000_000_000n
 });
 ```

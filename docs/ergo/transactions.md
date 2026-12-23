@@ -41,7 +41,7 @@ The fee is set by you, not by an auction. Fleet's recommended minimum is **0.001
 
 ## Minimum Box Value
 
-Every box must hold some ERG proportional to its size in bytes, so storing data on-chain isn't free. The rate is a network parameter (`minValuePerByte`), 360 nanoERG per byte in the mainnet parameters Fleet ships with; Fleet exports it as `BOX_VALUE_PER_BYTE`. A simple payment box is about 80 bytes, so its minimum is under 30,000 nanoERG; a box with many tokens or large registers needs more.
+Every box must hold some ERG proportional to its size in bytes, so storing data on-chain isn't free. The rate is a network parameter (`minValuePerByte`), currently 360 nanoERG per byte on mainnet, and miners can change it by voting. Fleet exports the current rate as `BOX_VALUE_PER_BYTE`. A simple payment box is about 80 bytes, so its minimum is under 30,000 nanoERG; a box with many tokens or large registers needs more.
 
 Fleet uses a round **0.001 ERG** (1,000,000 nanoERG, `SAFE_MIN_BOX_VALUE`) as a safe default for small boxes, and it can calculate the exact minimum for any output with `estimateMinBoxValue()`.
 

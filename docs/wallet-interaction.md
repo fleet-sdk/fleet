@@ -1,10 +1,10 @@
 # Wallet Interaction
 
-In a browser dApp, the user's keys live in their wallet, not in your code. This page shows how to connect to an EIP-12 wallet such as [Nautilus](https://github.com/nautls/nautilus-wallet), get the data a transaction needs, and ask the user to sign it.
+In a browser dApp, the user's keys live in their wallet, not in your code. This page shows how to connect to an EIP-12 wallet such as [Nautilus](https://docs.nautiluswallet.com/), get the data a transaction needs, and ask the user to sign it.
 
 **Assumed knowledge:** [Building Transactions](/transaction-building) and [Wallets and Standards](/ergo/wallets).
 
-The wallet API isn't part of Fleet. It's injected into the page by the wallet extension, following the dApp connector standard ([EIP-12](https://github.com/ergoplatform/eips/pull/23)). Fleet's role is to turn the wallet's data into a transaction and back into the format the wallet signs. All wallet methods return promises.
+The wallet API isn't part of Fleet. It's injected into the page by the wallet extension, following the dApp connector standard ([EIP-12](https://github.com/ergoplatform/eips/pull/23)). Fleet's role is to turn the wallet's data into a transaction and back into the format the wallet signs. All wallet methods return promises. This page covers the methods most dApps need; see the [Nautilus dApp connector docs](https://docs.nautiluswallet.com/dapp-connector/api-overview) for the full API.
 
 ## Step 1: Check for a Wallet
 
@@ -41,11 +41,17 @@ Before building a transaction you usually need the balance, an address for chang
 `get_balance()` returns the total as a string of the smallest unit: nanoERG for ERG, or base units for a token.
 
 ```ts
-const nanoErgs = await ergo.get_balance("ERG");
+const nanoErgs = await ergo.get_balance();
 const sigUsd = await ergo.get_balance("03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04");
 ```
 
-Keep it in this unit for calculations and convert it only to show it; see [Converting at the Edges](/ergo/amounts#converting-at-the-edges).
+To get everything at once, pass `"all"`. It returns an array with one entry per asset, where ERG has the token ID `"ERG"`:
+
+```ts
+const balances = await ergo.get_balance("all"); // [{ tokenId: "ERG", balance: "1000000000" }, …]
+```
+
+Keep balances in this unit for calculations and convert them only to show them; see [Converting at the Edges](/ergo/amounts#converting-at-the-edges).
 
 ## Step 4: Get Addresses
 
@@ -72,6 +78,8 @@ const sigUsdBoxes = await ergo.get_utxos({
   tokens: [{ tokenId: "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04", amount: "100" }]
 });
 ```
+
+If the wallet can't cover the requested amount, Nautilus returns an empty array instead of throwing.
 
 Passing everything to the builder is usually simpler: the builder [selects](/guide/input-selection) only the boxes it needs.
 
@@ -101,7 +109,7 @@ const signedTransaction = await ergo.sign_tx(unsignedTransaction); // [!code foc
 
 `toEIP12Object()` matters here. Wallets need the full contents of every input to show the user what is being spent, and the minimal format from `toPlainObject()` only includes box IDs.
 
-If the user rejects the request, or the wallet can't sign an input, `sign_tx()` rejects with an error. Wrap the call in `try`/`catch` and treat a rejection as a normal outcome, not a crash.
+If the user rejects the request, or the wallet can't sign an input, `sign_tx()` rejects. Nautilus rejects with a plain `{ code, info }` object, not an `Error` instance. Code `2` means the user declined, and `1` that the wallet couldn't produce a proof. Wrap the call in `try`/`catch` and treat a rejection as a normal outcome, not a crash.
 
 ## Step 8: Submit a Transaction
 

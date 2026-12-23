@@ -102,7 +102,7 @@ Loads an extended key, public or private, from its base58check or hex encoding.
 static fromExtendedKey(encodedKey: string): ErgoHDKey
 ```
 
-Passing `PrivateKeyOptions` or `PublicKeyOptions` is **deprecated**; use the constructor.
+Passing `PrivateKeyOptions` or `PublicKeyOptions` is **deprecated** and will be removed in 1.0; use the constructor.
 
 #### deriveChild()
 

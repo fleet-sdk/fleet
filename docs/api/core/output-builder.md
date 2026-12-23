@@ -208,7 +208,7 @@ Related: [Paying the Exact Minimum Box Value](/best-practices/fees#paying-the-ex
 
 ### BOX_VALUE_PER_BYTE
 
-`360n`. The minimum nanoERG per byte of a box, as set by the network parameters.
+`360n`. The minimum nanoERG per byte of a box. This is the current mainnet parameter, which miners can change by voting.
 
 ### SAFE_MIN_BOX_VALUE
 

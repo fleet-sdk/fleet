@@ -61,7 +61,7 @@ Hardcoding values works for a demo, but a real vault needs a deadline and an own
 import { ErgoAddress } from "@fleet-sdk/core";
 import { SGroupElement, SInt, SSigmaProp } from "@fleet-sdk/serializer";
 
-const [ownerKey] = ErgoAddress.fromBase58("9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW").getPublicKeys();
+const [ownerKey] = ErgoAddress.fromBase58("9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By").getPublicKeys();
 
 const vault = compile("sigmaProp(HEIGHT > deadline) && owner", {
   map: {

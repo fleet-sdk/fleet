@@ -21,7 +21,7 @@ class SConstant<D = unknown, T extends SType = SType> {
   readonly bytes: Uint8Array;
   serialize(): Uint8Array;
   toHex(): string;
-  toBytes(): Uint8Array; // deprecated: use serialize()
+  toBytes(): Uint8Array; // deprecated, removed in 1.0: use serialize()
 }
 ```
 
@@ -58,7 +58,7 @@ function stypeof(value?: ByteInput): SType | undefined
 
 ### parse()
 
-**Deprecated.** Use [`decode()`](#decode). Returns the data only; in `"strict"` mode (default) throws on invalid input, in `"safe"` mode returns `undefined`.
+**Deprecated.** Will be removed in 1.0. Use [`decode()`](#decode). Returns the data only; in `"strict"` mode (default) throws on invalid input, in `"safe"` mode returns `undefined`.
 
 ```ts
 function parse<T>(constant: ByteInput, mode?: "strict"): T

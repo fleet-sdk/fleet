@@ -40,16 +40,16 @@ const provider = new ErgoGraphQLProvider("https://gql.ergoplatform.com/");
 
 The examples use a public community server. For production, run your own [ergo-graphql](https://github.com/nautls/ergo-graphql) instance or use one you trust: the provider decides which boxes and transactions your application sees.
 
-To add retries and fallback servers, pass options instead of a URL:
+To add retries, pass options instead of a URL:
 
 ```ts
 const resilientProvider = new ErgoGraphQLProvider({
   url: "https://gql.ergoplatform.com/",
-  retry: { attempts: 3, delay: 500, fallbacks: ["https://graphql.erg.zelcore.io/"] }
+  retry: { attempts: 3, delay: 500 }
 });
 ```
 
-Failed requests with retryable HTTP statuses (such as 429 or 503) are retried with exponentially growing delays, rotating through the fallback URLs.
+Failed requests with retryable HTTP statuses (such as 429 or 503) are retried with exponentially growing delays. If you have more than one server, list the others in `retry.fallbacks` and retries rotate through them.
 
 ## Finding Unspent Boxes
 
@@ -57,7 +57,7 @@ Failed requests with retryable HTTP statuses (such as 429 or 503) are retried wi
 
 ```ts
 const boxes = await provider.getBoxes({
-  where: { address: "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW" }
+  where: { address: "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By" }
 });
 ```
 
@@ -67,7 +67,7 @@ You can filter by `address`, `ergoTree`, `boxId`, `tokenId`, or `templateHash` (
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
 
 const sigUsdBoxes = await provider.getBoxes({
-  where: { address: "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW", tokenId: SIGUSD }
+  where: { address: "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By", tokenId: SIGUSD }
 });
 ```
 
@@ -100,11 +100,11 @@ const currentHeight = tip.height;
 
 ```ts
 const history = await provider.getConfirmedTransactions({
-  where: { address: "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW", minHeight: 1_890_000 }
+  where: { address: "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By", minHeight: 1_890_000 }
 });
 
 const pending = await provider.getUnconfirmedTransactions({
-  where: { address: "9gmLjaHbzXeWEgQFuU9dyMgnBLCXRSuNBrfetw1tfc2THueZ7rW" }
+  where: { address: "9iPgSVU3yrRnTxtJC6hYA7bS5mMqZtjeJHrT3fNdLV7JZVpY5By" }
 });
 ```
 

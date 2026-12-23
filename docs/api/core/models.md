@@ -107,7 +107,7 @@ static getAddressType(address: Base58String): AddressType
 
 #### ErgoAddress.validate()
 
-**Deprecated.** Use [`validateAddress()`](#validateaddress).
+**Deprecated.** Will be removed in 1.0. Use [`validateAddress()`](#validateaddress).
 
 ```ts
 static validate(address: Base58String): boolean
@@ -304,7 +304,7 @@ class ErgoUnsignedInput<R extends NonMandatoryRegisters = NonMandatoryRegisters>
 | --- | --- |
 | `extension` | The context extension, values as hex. |
 | `setContextExtension(extension)` | Merges context variables. Keys are variable IDs; values are Sigma constants or hex. Returns the input. |
-| `setContextVars(extension)` | **Deprecated.** Use `setContextExtension()`. |
+| `setContextVars(extension)` | **Deprecated.** Will be removed in 1.0. Use `setContextExtension()`. |
 | `toPlainObject(type)` | Like `ErgoBox`, plus `extension`. |
 | `toDataInputPlainObject(type)` | The data input representation. |
 
