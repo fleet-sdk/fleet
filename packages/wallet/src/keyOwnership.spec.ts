@@ -54,3 +54,65 @@ it("wipes the temporary private key copy inside generateProof without mutating t
   copySpy.mockRestore();
   expect(key.privateKey).toEqual(secret);
 });
+
+it("wipes every temporary private key copy read from the underlying key", () => {
+  const read = vi.spyOn(HDKey.prototype, "privateKey", "get");
+  const key = ErgoHDKey.fromMasterSeed(new Uint8Array(32).fill(3), "m/0/1");
+  const restored = ErgoHDKey.fromExtendedKey(key.deriveChild(2).extendedPrivateKey);
+  generateProof(Uint8Array.of(1, 2, 3), restored);
+  const copies = read.mock.results.map((x) => x.value).filter((x) => x !== null);
+  expect(copies).not.toHaveLength(0);
+  for (const copy of copies) expect(copy).toEqual(new Uint8Array(32));
+});
+
+it("checks private key presence without reading it", () => {
+  const key = ErgoHDKey.fromMasterSeed(new Uint8Array(32).fill(3));
+  const neutered = new ErgoHDKey({ publicKey: key.publicKey });
+  const read = vi.spyOn(HDKey.prototype, "privateKey", "get");
+  expect(key.hasPrivateKey()).toBe(true);
+  expect(key.isNeutered()).toBe(false);
+  expect(neutered.hasPrivateKey()).toBe(false);
+  expect(neutered.isNeutered()).toBe(true);
+  key.wipePrivateData();
+  expect(key.hasPrivateKey()).toBe(false);
+  expect(key.isNeutered()).toBe(true);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("doesn't wipe the source key", () => {
+  const source = HDKey.fromMasterSeed(new Uint8Array(32).fill(5));
+  const encoded = source.privateExtendedKey;
+  const key = new ErgoHDKey(source);
+  key.wipePrivateData();
+  expect(key.privateKey).toBeUndefined();
+  expect(source.privateExtendedKey).toBe(encoded);
+});
+
+it("rejects options with both private and public keys", () => {
+  const { privateKey, publicKey } = ErgoHDKey.fromMasterSeed(new Uint8Array(32).fill(3));
+  const options = { privateKey: privateKey as Uint8Array, publicKey };
+  expect(() => new ErgoHDKey(options)).toThrow("publicKey and privateKey at same time");
+  expect(() => ErgoHDKey.fromExtendedKey(options)).toThrow("publicKey and privateKey at same time");
+});
+
+it("preserves versions from keys that aren't instances of the local HDKey class", () => {
+  const { publicKey, chainCode } = HDKey.fromMasterSeed(new Uint8Array(32).fill(5));
+  const foreign = {
+    publicKey: publicKey as Uint8Array,
+    chainCode: chainCode as Uint8Array,
+    privateKey: null,
+    versions: { public: 0x043587cf, private: 0x04358394 }
+  } as unknown as HDKey;
+  const key = new ErgoHDKey(foreign);
+  expect(key.hasPrivateKey()).toBe(false);
+  expect(key.extendedPublicKey.startsWith("tpub")).toBe(true);
+  expect(key.deriveChild(0).extendedPublicKey.startsWith("tpub")).toBe(true);
+});
+
+it("copies public-only keys without chain code", () => {
+  const { publicKey } = HDKey.fromMasterSeed(new Uint8Array(32).fill(5));
+  const key = new ErgoHDKey(new HDKey({ publicKey: publicKey as Uint8Array }));
+  expect(key.publicKey).toEqual(publicKey);
+  expect(key.isNeutered()).toBe(true);
+  expect(key.isExtended()).toBe(false);
+});
