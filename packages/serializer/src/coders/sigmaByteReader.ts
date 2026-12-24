@@ -99,6 +99,19 @@ export class SigmaByteReader {
     return this.#bytes.subarray(this.#cursor, (this.#cursor += length));
   }
 
+  /**
+   * Advances the cursor without reading the bytes.
+   */
+  skip(length: number): void {
+    if (length < 0 || this.#cursor + length > this.#bytes.length) {
+      throw new RangeError(
+        `Skipping ${length} bytes at position ${this.#cursor} exceeds the input length of ${this.#bytes.length} bytes`
+      );
+    }
+
+    this.#cursor += length;
+  }
+
   readUInt(): number {
     return readVLQ(this);
   }

@@ -265,4 +265,16 @@ describe("Transaction serializer", () => {
       "Negative id of context extension variable"
     );
   });
+
+  it("should roundtrip a transaction with a String constant in an unsized tree", () => {
+    // SANTA vector: vectors/wire/v5/authored/Transaction.jdk_utf8_decode.json, id from the JVM
+    const bytes =
+      "01a05d90c50251aea28100ccaa1da38004fb5a04154bfa300a600f3c10d130816a00000000018094ebdc0300d1930c660103efbfbd0c660103efbfbd010000";
+    const tx = deserializeTransaction(bytes);
+
+    expect(tx).toMatchObject({
+      id: "ee6ae9ea55f417ff2071c433813f1cb9551d55c3fee42fb6ec890f95a739d86c"
+    });
+    expect(serializeTransaction(tx).encode(hex)).toBe(bytes);
+  });
 });

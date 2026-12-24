@@ -46,9 +46,11 @@ export function writeVLQ(writer: SigmaByteWriter, value: number): SigmaByteWrite
  * @returns Unsigned integer value
  */
 export function readVLQ(reader: SigmaByteReader): number {
-  let value = 0;
-  let shift = 0;
-  let lower7bits = 0;
+  let lower7bits = reader.readByte();
+  if (lower7bits < 0x80) return lower7bits; // most values fit in a single byte
+
+  let value = lower7bits & 0x7f;
+  let shift = 7;
 
   do {
     lower7bits = reader.readByte();

@@ -1,6 +1,6 @@
 import { ergoTreeHeaderFlags } from "@fleet-sdk/common";
 import type { SigmaByteReader } from "../coders";
-import { SConstant } from "../sigmaConstant";
+import { skipConstant } from "./dataSkipper";
 import { skipBytes, skipExpression } from "./expressionSkipper";
 
 /** Same limit as sigma-rust `ErgoTree::MAX_CONSTANTS_COUNT`. */
@@ -28,7 +28,7 @@ export function readErgoTree(reader: SigmaByteReader): Uint8Array {
         throw new Error("ErgoTree parsing error: too many constants.");
       }
 
-      for (let i = 0; i < count; i++) SConstant.from(reader);
+      for (let i = 0; i < count; i++) skipConstant(reader);
     }
 
     skipExpression(reader);
