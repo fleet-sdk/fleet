@@ -155,4 +155,15 @@ describe("Sigma byte reader", () => {
     );
     expect(reader.isEmpty).toBe(true);
   });
+
+  it("should skip bytes", () => {
+    const reader = new SigmaByteReader("01020304");
+    reader.skip(3);
+    expect(reader.readByte()).toBe(4);
+    reader.skip(0);
+    expect(reader.isEmpty).toBe(true);
+    expect(() => reader.skip(1)).toThrow(RangeError);
+    expect(() => reader.skip(-1)).toThrow(RangeError);
+    expect(reader.cursor).toBe(4);
+  });
 });

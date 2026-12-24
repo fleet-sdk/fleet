@@ -1,6 +1,6 @@
 import type { SigmaByteReader } from "../coders";
 import { descriptors } from "../types/descriptors";
-import { dataSerializer } from "./dataSerializer";
+import { skipData } from "./dataSkipper";
 import { LAST_CONSTANT_CODE, MethodTypeIds, OpCodes } from "./opCodes";
 import { typeSerializer } from "./typeSerializer";
 
@@ -20,6 +20,98 @@ const METHODS_WITH_TYPE_ARG = new Set<number>([
   (MethodTypeIds.GLOBAL << 8) | 10 // Global.none
 ]);
 
+const NOT_PLAIN = 0xff;
+
+/**
+ * Number of child expressions of the opcodes made only of expressions, by opcode. Most
+ * expressions are found here, which is faster than going through the switch below.
+ */
+const CHILD_COUNT = new Uint8Array(256).fill(NOT_PLAIN);
+const PLAIN_OPCODES: [count: number, opcodes: number[]][] = [
+  [
+    0,
+    [
+      OpCodes.HEIGHT,
+      OpCodes.INPUTS,
+      OpCodes.OUTPUTS,
+      OpCodes.SELF_BOX,
+      OpCodes.MINER_PUBKEY,
+      OpCodes.GROUP_GENERATOR,
+      OpCodes.GLOBAL,
+      OpCodes.CONTEXT,
+      OpCodes.TRUE,
+      OpCodes.FALSE,
+      OpCodes.LAST_BLOCK_UTXO_ROOT_HASH
+    ]
+  ],
+  [
+    1,
+    [
+      OpCodes.LONG_TO_BYTE_ARRAY,
+      OpCodes.BYTE_ARRAY_TO_BIGINT,
+      OpCodes.BYTE_ARRAY_TO_LONG,
+      OpCodes.AND,
+      OpCodes.OR,
+      OpCodes.SIZE_OF,
+      OpCodes.EXTRACT_AMOUNT,
+      OpCodes.EXTRACT_SCRIPT_BYTES,
+      OpCodes.EXTRACT_BYTES,
+      OpCodes.EXTRACT_BYTES_WITH_NO_REF,
+      OpCodes.EXTRACT_ID,
+      OpCodes.EXTRACT_CREATION_INFO,
+      OpCodes.CALC_BLAKE2B256,
+      OpCodes.CALC_SHA256,
+      OpCodes.PROVE_DLOG,
+      OpCodes.SIGMA_PROP_BYTES,
+      OpCodes.BOOL_TO_SIGMA_PROP,
+      OpCodes.OPTION_GET,
+      OpCodes.OPTION_IS_DEFINED,
+      OpCodes.DECODE_POINT,
+      OpCodes.LOGICAL_NOT,
+      OpCodes.NEGATION,
+      OpCodes.BIT_INVERSION,
+      OpCodes.XOR_OF,
+      OpCodes.SIGMA_PROP_IS_PROVEN,
+      OpCodes.MOD_Q
+    ]
+  ],
+  [
+    2,
+    [
+      OpCodes.MINUS,
+      OpCodes.PLUS,
+      OpCodes.MULTIPLY,
+      OpCodes.DIVISION,
+      OpCodes.MODULO,
+      OpCodes.MIN,
+      OpCodes.MAX,
+      OpCodes.BIT_OR,
+      OpCodes.BIT_AND,
+      OpCodes.BIT_XOR,
+      OpCodes.BIT_SHIFT_RIGHT,
+      OpCodes.BIT_SHIFT_LEFT,
+      OpCodes.BIT_SHIFT_RIGHT_ZEROED,
+      OpCodes.PLUS_MOD_Q,
+      OpCodes.MINUS_MOD_Q,
+      OpCodes.XOR,
+      OpCodes.APPEND,
+      OpCodes.EXPONENTIATE,
+      OpCodes.MULTIPLY_GROUP,
+      OpCodes.ATLEAST,
+      OpCodes.OPTION_GET_OR_ELSE,
+      OpCodes.MAP,
+      OpCodes.FILTER,
+      OpCodes.EXISTS,
+      OpCodes.FOR_ALL
+    ]
+  ],
+  [3, [OpCodes.IF, OpCodes.SLICE, OpCodes.SUBST_CONSTANTS, OpCodes.AVL_TREE_GET, OpCodes.FOLD]],
+  [4, [OpCodes.PROVE_DIFFIE_HELLMAN_TUPLE]]
+];
+for (const [count, opcodes] of PLAIN_OPCODES) {
+  for (const opcode of opcodes) CHILD_COUNT[opcode] = count;
+}
+
 function truncated(): never {
   throw new Error("ErgoTree parsing error: unexpected end of input");
 }
@@ -36,7 +128,7 @@ function readVlq(reader: SigmaByteReader): number {
 
 export function skipBytes(reader: SigmaByteReader, count: number): void {
   if (reader.cursor + count > reader.bytes.length) truncated();
-  reader.readBytes(count);
+  reader.skip(count);
 }
 
 function skipType(reader: SigmaByteReader): void {
@@ -76,27 +168,18 @@ function skipTagged(reader: SigmaByteReader, tag: number, depth: number): void {
     const type = typeSerializer.deserialize(reader, tag);
     // unit is the only type without data bytes
     if (type.code !== descriptors.unit.code && reader.isEmpty) truncated();
-    dataSerializer.deserialize(type, reader);
+    skipData(type, reader);
     return;
   }
 
   const next = depth + 1;
+  const children = CHILD_COUNT[tag];
+  if (children !== NOT_PLAIN) {
+    skipMany(reader, children, next);
+    return;
+  }
 
   switch (tag) {
-    // no payload
-    case OpCodes.HEIGHT:
-    case OpCodes.INPUTS:
-    case OpCodes.OUTPUTS:
-    case OpCodes.SELF_BOX:
-    case OpCodes.MINER_PUBKEY:
-    case OpCodes.GROUP_GENERATOR:
-    case OpCodes.GLOBAL:
-    case OpCodes.CONTEXT:
-    case OpCodes.TRUE:
-    case OpCodes.FALSE:
-    case OpCodes.LAST_BLOCK_UTXO_ROOT_HASH:
-      return;
-
     // VLQ id
     case OpCodes.VAL_USE:
     case OpCodes.CONSTANT_PLACEHOLDER:
@@ -123,50 +206,6 @@ function skipTagged(reader: SigmaByteReader, tag: number, depth: number): void {
       return;
     }
 
-    // E, E
-    // arithmetic and bit operations (Scala TwoArgumentsSerializer): plain E, E
-    case OpCodes.MINUS:
-    case OpCodes.PLUS:
-    case OpCodes.MULTIPLY:
-    case OpCodes.DIVISION:
-    case OpCodes.MODULO:
-    case OpCodes.MIN:
-    case OpCodes.MAX:
-    case OpCodes.BIT_OR:
-    case OpCodes.BIT_AND:
-    case OpCodes.BIT_XOR:
-    case OpCodes.BIT_SHIFT_RIGHT:
-    case OpCodes.BIT_SHIFT_LEFT:
-    case OpCodes.BIT_SHIFT_RIGHT_ZEROED:
-    case OpCodes.PLUS_MOD_Q:
-    case OpCodes.MINUS_MOD_Q:
-    case OpCodes.XOR:
-    case OpCodes.APPEND:
-    case OpCodes.EXPONENTIATE:
-    case OpCodes.MULTIPLY_GROUP:
-    case OpCodes.ATLEAST:
-    case OpCodes.OPTION_GET_OR_ELSE:
-    case OpCodes.MAP:
-    case OpCodes.FILTER:
-    case OpCodes.EXISTS:
-    case OpCodes.FOR_ALL:
-      skipMany(reader, 2, next);
-      return;
-
-    // E, E, E
-    case OpCodes.IF:
-    case OpCodes.SLICE:
-    case OpCodes.SUBST_CONSTANTS:
-    case OpCodes.AVL_TREE_GET:
-    case OpCodes.FOLD:
-      skipMany(reader, 3, next);
-      return;
-
-    // E, E, E, E
-    case OpCodes.PROVE_DIFFIE_HELLMAN_TUPLE:
-      skipMany(reader, 4, next);
-      return;
-
     // E, E, E, Opt(E)
     case OpCodes.AVL_TREE:
       skipMany(reader, 3, next);
@@ -177,36 +216,6 @@ function skipTagged(reader: SigmaByteReader, tag: number, depth: number): void {
     case OpCodes.BY_INDEX:
       skipMany(reader, 2, next);
       skipOptional(reader, next);
-      return;
-
-    // single E
-    case OpCodes.LONG_TO_BYTE_ARRAY:
-    case OpCodes.BYTE_ARRAY_TO_BIGINT:
-    case OpCodes.BYTE_ARRAY_TO_LONG:
-    case OpCodes.AND:
-    case OpCodes.OR:
-    case OpCodes.SIZE_OF:
-    case OpCodes.EXTRACT_AMOUNT:
-    case OpCodes.EXTRACT_SCRIPT_BYTES:
-    case OpCodes.EXTRACT_BYTES:
-    case OpCodes.EXTRACT_BYTES_WITH_NO_REF:
-    case OpCodes.EXTRACT_ID:
-    case OpCodes.EXTRACT_CREATION_INFO:
-    case OpCodes.CALC_BLAKE2B256:
-    case OpCodes.CALC_SHA256:
-    case OpCodes.PROVE_DLOG:
-    case OpCodes.SIGMA_PROP_BYTES:
-    case OpCodes.BOOL_TO_SIGMA_PROP:
-    case OpCodes.OPTION_GET:
-    case OpCodes.OPTION_IS_DEFINED:
-    case OpCodes.DECODE_POINT:
-    case OpCodes.LOGICAL_NOT:
-    case OpCodes.NEGATION:
-    case OpCodes.BIT_INVERSION:
-    case OpCodes.XOR_OF:
-    case OpCodes.SIGMA_PROP_IS_PROVEN:
-    case OpCodes.MOD_Q:
-      skipExpression(reader, next);
       return;
 
     // Vec(E)

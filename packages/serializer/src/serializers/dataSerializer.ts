@@ -15,8 +15,8 @@ import { type AvlTreeData, deserializeAvlTree, serializeAvlTree } from "./avlTre
 import { deserializeBox, serializeBox } from "./boxSerializer";
 import { OpCodes } from "./opCodes";
 
-const GROUP_ELEMENT_LENGTH = 33;
-const PROVE_DLOG_OP = OpCodes.PROVE_DLOG;
+export const GROUP_ELEMENT_LENGTH = 33;
+export const PROVE_DLOG_OP = OpCodes.PROVE_DLOG;
 const PROVE_DH_TUPLE_OP = OpCodes.PROVE_DIFFIE_HELLMAN_TUPLE;
 const CAND_OP = OpCodes.AND;
 const COR_OP = OpCodes.OR;
@@ -50,13 +50,13 @@ function isSigmaBooleanOp(op: number): boolean {
 /**
  * Advances the reader past a SigmaBoolean whose opcode was already read.
  */
-function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
+export function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
   switch (op) {
     case PROVE_DLOG_OP:
-      reader.readBytes(GROUP_ELEMENT_LENGTH);
+      reader.skip(GROUP_ELEMENT_LENGTH);
       break;
     case PROVE_DH_TUPLE_OP:
-      reader.readBytes(GROUP_ELEMENT_LENGTH * 4);
+      reader.skip(GROUP_ELEMENT_LENGTH * 4);
       break;
     case CAND_OP:
     case COR_OP:
@@ -77,7 +77,7 @@ function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
 // Mirrors the JVM stypeToRType rule (sigma-state 6.0.7, CoreDataSerializer.scala:176-183,
 // Evaluation.scala:18-55): a Coll item is resolvable unless it contains a type variable
 // or a 0-arg, multi-arg, or type-parameterized function type.
-function collItemResolvable(elemType: SType, cache: WeakSet<SType>): boolean {
+export function collItemResolvable(elemType: SType, cache: WeakSet<SType>): boolean {
   if (isTuple(elemType)) {
     const items = elemType.elementsType;
     // tItem: an arity-2 tuple element is fully resolved; any
