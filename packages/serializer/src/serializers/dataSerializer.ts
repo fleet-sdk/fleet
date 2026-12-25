@@ -117,7 +117,8 @@ function stypeResolvable(type: SType, cache: WeakSet<SType>): boolean {
 function deserializeWithCache(
   type: SType,
   reader: SigmaByteReader,
-  cache: WeakSet<SType>
+  cache: WeakSet<SType>,
+  bypassCollBan = false
 ): unknown {
   switch (type.code) {
     case descriptors.bool.code:
@@ -154,7 +155,7 @@ function deserializeWithCache(
         case descriptors.byte.code:
           return reader.readBytes(length);
         default: {
-          if (!collItemResolvable(embeddedType, cache)) {
+          if (!bypassCollBan && !collItemResolvable(embeddedType, cache)) {
             throw new Error(
               `Parsing error: Coll element type '${embeddedType.toString()}' is not resolvable.`
             );
@@ -162,7 +163,7 @@ function deserializeWithCache(
 
           const elements = new Array(length);
           for (let i = 0; i < length; i++) {
-            elements[i] = deserializeWithCache(embeddedType, reader, cache);
+            elements[i] = deserializeWithCache(embeddedType, reader, cache, bypassCollBan);
           }
 
           return elements;
@@ -170,7 +171,9 @@ function deserializeWithCache(
       }
     }
     case descriptors.tuple.code: {
-      return (type as STupleType).elementsType.map((t) => deserializeWithCache(t, reader, cache));
+      return (type as STupleType).elementsType.map((t) =>
+        deserializeWithCache(t, reader, cache, bypassCollBan)
+      );
     }
     case descriptors.unit.code:
       return undefined;
@@ -273,7 +276,7 @@ export const dataSerializer = {
     throw Error(`Serialization error: '0x${type.code.toString(16)}' type not implemented.`);
   },
 
-  deserialize(type: SType, reader: SigmaByteReader): unknown {
-    return deserializeWithCache(type, reader, new WeakSet());
+  deserialize(type: SType, reader: SigmaByteReader, bypassCollBan = false): unknown {
+    return deserializeWithCache(type, reader, new WeakSet(), bypassCollBan);
   }
 };

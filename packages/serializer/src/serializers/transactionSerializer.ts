@@ -11,6 +11,8 @@ import { SigmaByteReader, SigmaByteWriter } from "../coders";
 import { SConstant } from "../sigmaConstant";
 import type { ByteInput } from "../types/constructors";
 import { deserializeEmbeddedBox, serializeBox } from "./boxSerializer";
+import { parseExtensionExpression, type ParsedExtensionExpression } from "./extensionExpression";
+import { LAST_CONSTANT_CODE } from "./opCodes";
 
 type Nullish<T> = T | null | undefined;
 type Input = UnsignedInput | SignedInput;
@@ -124,7 +126,8 @@ export type DeserializeTransactionOptions = {
    * only spend contracts, as signed inputs without proofs are encoded just like unsigned ones.
    */
   signed?: boolean;
-  /** ErgoTree version of the transaction. Currently inert: parsing is version-agnostic. */
+  /** ErgoTree version of the transaction. When set, expression-framed context-extension
+   * values are parsed as expressions; when absent, parsing is version-agnostic. */
   ergoTreeVersion?: number;
 };
 
@@ -184,9 +187,15 @@ export function deserializeTransaction(
   } as Transaction;
 }
 
-type RawInput = { boxId: string; proofBytes: string; extension: Map<number, string> };
+type RawInput = {
+  boxId: string;
+  proofBytes: string;
+  extension: Map<number, string>;
+  /** Parsed shapes of expression-framed values; present only when the parser ran. */
+  expressions?: Map<number, ParsedExtensionExpression>;
+};
 
-function readRawInput(reader: SigmaByteReader, _ergoTreeVersion?: number): RawInput {
+function readRawInput(reader: SigmaByteReader, ergoTreeVersion?: number): RawInput {
   const boxId = hex.encode(reader.readBytes(32));
   const proofBytes = hex.encode(reader.readBytes(reader.readUInt()));
 
@@ -198,13 +207,25 @@ function readRawInput(reader: SigmaByteReader, _ergoTreeVersion?: number): RawIn
   // first position. A Map does the same and keeps wire order, while an object sorts the keys.
   // Above 4 distinct keys SigmaState uses hash map order, which is not reproduced here.
   const extension = new Map<number, string>();
+  let expressions: Map<number, ParsedExtensionExpression> | undefined;
   for (let i = 0; i < extensionLength; i++) {
     const key = reader.readI8();
     if (key < 0) {
       throw new Error(`Negative id of context extension variable: ${key}.`);
     }
-    extension.set(key, SConstant.from(reader).toHex());
+    if (ergoTreeVersion !== undefined && reader.bytes[reader.cursor] > LAST_CONSTANT_CODE) {
+      let expression: ParsedExtensionExpression;
+      try {
+        expression = parseExtensionExpression(reader);
+      } catch (err) {
+        throw new Error(`Parsing error: ${(err as Error).message}`);
+      }
+      extension.set(key, expression.bytes);
+      (expressions ??= new Map()).set(key, expression);
+    } else {
+      extension.set(key, SConstant.from(reader).toHex());
+    }
   }
 
-  return { boxId, proofBytes, extension };
+  return { boxId, proofBytes, extension, ...(expressions ? { expressions } : {}) };
 }
