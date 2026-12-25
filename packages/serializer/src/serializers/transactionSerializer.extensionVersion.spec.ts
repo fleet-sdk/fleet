@@ -39,10 +39,12 @@ describe("Transaction serializer ergoTreeVersion knob", () => {
 
   it("signed transactions roundtrip with ergoTreeVersion without changing the bytes", () => {
     const tv = signedTransactionVectors[1];
-    const bytes = hex.decode(tv.hex);
+    const signedBytes = hex.decode(tv.hex);
     const deserialized = deserializeTransaction(tv.hex);
 
-    expect(serializeTransaction(deserialized).toBytes()).toEqual(bytes);
-    expect(serializeTransaction(deserialized, { ergoTreeVersion: 2 }).toBytes()).toEqual(bytes);
+    expect(serializeTransaction(deserialized).toBytes()).toEqual(signedBytes);
+    expect(serializeTransaction(deserialized, { ergoTreeVersion: 2 }).toBytes()).toEqual(
+      signedBytes
+    );
   });
 });
