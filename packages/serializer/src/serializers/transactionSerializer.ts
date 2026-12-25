@@ -16,35 +16,52 @@ type Nullish<T> = T | null | undefined;
 type Input = UnsignedInput | SignedInput;
 type Transaction = UnsignedTransaction | SignedTransaction;
 
-export function serializeTransaction(transaction: Transaction): SigmaByteWriter {
+export type SerializeTransactionOptions = {
+  /** ErgoTree version of the transaction. Currently inert: encoding is version-agnostic. */
+  ergoTreeVersion?: number;
+};
+
+export function serializeTransaction(
+  transaction: Transaction,
+  options?: SerializeTransactionOptions
+): SigmaByteWriter {
   const tokenIds = getDistinctTokenIds(transaction.outputs);
+  const ergoTreeVersion = options?.ergoTreeVersion;
 
   return new SigmaByteWriter(100_000)
-    .writeArray<Input>(transaction.inputs, (w, input) => writeInput(w, input))
+    .writeArray<Input>(transaction.inputs, (w, input) => writeInput(w, input, ergoTreeVersion))
     .writeArray(transaction.dataInputs, (w, dataInput) => w.writeHex(dataInput.boxId))
     .writeArray(tokenIds, (w, tokenId) => w.writeHex(tokenId))
     .writeArray(transaction.outputs, (w, output) => serializeBox(output, w, tokenIds));
 }
 
-function writeInput(writer: SigmaByteWriter, input: Input): void {
+function writeInput(writer: SigmaByteWriter, input: Input, ergoTreeVersion?: number): void {
   if (isSignedInput(input)) {
-    writeSignedInput(writer, input);
+    writeSignedInput(writer, input, ergoTreeVersion);
     return;
   }
 
-  writeUnsignedInput(writer, input);
+  writeUnsignedInput(writer, input, ergoTreeVersion);
 }
 
-function writeSignedInput(writer: SigmaByteWriter, input: SignedInput): void {
+function writeSignedInput(
+  writer: SigmaByteWriter,
+  input: SignedInput,
+  ergoTreeVersion?: number
+): void {
   writer.writeHex(input.boxId);
   writeProof(writer, input.spendingProof?.proofBytes);
-  writeExtension(writer, input.spendingProof?.extension);
+  writeExtension(writer, input.spendingProof?.extension, ergoTreeVersion);
 }
 
-function writeUnsignedInput(writer: SigmaByteWriter, input: UnsignedInput): void {
+function writeUnsignedInput(
+  writer: SigmaByteWriter,
+  input: UnsignedInput,
+  ergoTreeVersion?: number
+): void {
   writer.writeHex(input.boxId);
   writeProof(writer, null);
-  writeExtension(writer, input.extension);
+  writeExtension(writer, input.extension, ergoTreeVersion);
 }
 
 function isSignedInput(input: Input): input is SignedInput {
@@ -63,7 +80,8 @@ function writeProof(writer: SigmaByteWriter, proof: Nullish<string>): void {
 
 function writeExtension(
   writer: SigmaByteWriter,
-  extension: Nullish<Record<string, string | undefined>>
+  extension: Nullish<Record<string, string | undefined>>,
+  _ergoTreeVersion?: number
 ): void {
   if (!extension) {
     writer.write(0);
@@ -106,6 +124,8 @@ export type DeserializeTransactionOptions = {
    * only spend contracts, as signed inputs without proofs are encoded just like unsigned ones.
    */
   signed?: boolean;
+  /** ErgoTree version of the transaction. Currently inert: parsing is version-agnostic. */
+  ergoTreeVersion?: number;
 };
 
 export function deserializeTransaction(
@@ -126,7 +146,8 @@ export function deserializeTransaction(
   options?: DeserializeTransactionOptions
 ): Transaction {
   const reader = new SigmaByteReader(input);
-  const rawInputs = reader.readArray(readRawInput);
+  const ergoTreeVersion = options?.ergoTreeVersion;
+  const rawInputs = reader.readArray((r) => readRawInput(r, ergoTreeVersion));
   const signed = options?.signed ?? rawInputs.some((input) => input.proofBytes !== "");
   const inputs = rawInputs.map((input) => {
     const { boxId, proofBytes } = input;
@@ -165,7 +186,7 @@ export function deserializeTransaction(
 
 type RawInput = { boxId: string; proofBytes: string; extension: Map<number, string> };
 
-function readRawInput(reader: SigmaByteReader): RawInput {
+function readRawInput(reader: SigmaByteReader, _ergoTreeVersion?: number): RawInput {
   const boxId = hex.encode(reader.readBytes(32));
   const proofBytes = hex.encode(reader.readBytes(reader.readUInt()));
 
