@@ -6,10 +6,16 @@ import { parseExtensionBytes, parseExtensionExpression } from "./extensionExpres
 import { OpCodes } from "./opCodes";
 import { deserializeTransaction, serializeTransaction } from "./transactionSerializer";
 
+// v5/authored/Transaction.extension_evaluated_values.json#0 @ a5863040304f39fbbd276130bee1701e2a0c2778
+// Tuple(Vector(IntConstant(1), Upcast(IntConstant(1),SLong$))) : (Int, Long)
+const TUPLE_UPCAST_VALUE = "860204027e040205";
+// v6/authored/Transaction.extension_evaluated_values.json#22 @ a5863040304f39fbbd276130bee1701e2a0c2778
+// ext-c2-coll-of-func-v3-accept#22 : Coll[(Int, Int) => Int], empty; the byte-identical region
+// of v5/authored/Transaction.extension_evaluated_values.json#1 (ext-c2-coll-of-func-below-v3-reject#1).
+const COLL_OF_FUNC_VALUE = "8300700204040400";
+
 describe("extension expression parser (accept-side verdicts)", () => {
   // v5/authored/Transaction.extension_evaluated_values.json#0 @ a5863040304f39fbbd276130bee1701e2a0c2778
-  // Tuple(Vector(IntConstant(1), Upcast(IntConstant(1),SLong$))) : (Int, Long)
-  const TUPLE_UPCAST_VALUE = "860204027e040205";
   const TX_V5_0 =
     "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d71000100860204027e040205000001c0843d0008d3010000";
 
@@ -131,8 +137,6 @@ describe("extension expression parser (accept-side verdicts)", () => {
   });
 
   // v6/authored/Transaction.extension_evaluated_values.json#22 @ a5863040304f39fbbd276130bee1701e2a0c2778
-  // ext-c2-coll-of-func-v3-accept#22 : Coll[(Int, Int) => Int], empty
-  const COLL_OF_FUNC_VALUE = "8300700204040400";
   const TX_V6_22 =
     "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d710001008300700204040400000001c0843d0008d3010000";
   // v6/authored/Transaction.extension_evaluated_values.json#23 @ a5863040304f39fbbd276130bee1701e2a0c2778
@@ -289,12 +293,6 @@ describe("extension expression parser (rejection-side verdicts)", () => {
 });
 
 describe("extension expression parser (malformed input)", () => {
-  // v5/authored/Transaction.extension_evaluated_values.json#0 @ a5863040304f39fbbd276130bee1701e2a0c2778
-  // ext-x15-tuple-upcast-below-v3-accept#0 : Tuple(IntConstant(1), Upcast(IntConstant(1), SLong$)).
-  const TUPLE_UPCAST_VALUE = "860204027e040205";
-  // v5/authored/Transaction.extension_evaluated_values.json#1 @ a5863040304f39fbbd276130bee1701e2a0c2778
-  // ext-c2-coll-of-func-below-v3-reject#1 : Coll[(Int, Int) => Int], empty.
-  const COLL_OF_FUNC_VALUE = "8300700204040400";
   // v6/authored/Transaction.extension_evaluated_values.json#16 @ a5863040304f39fbbd276130bee1701e2a0c2778
   // ext-n2-height-reject#16 : the HEIGHT expression.
   const HEIGHT_VALUE = "a3";
@@ -339,12 +337,10 @@ describe("extension expression parser (malformed input)", () => {
 });
 
 describe("extension expression parser (cursor advance)", () => {
-  // v5/authored/Transaction.extension_evaluated_values.json#0 @ a5863040304f39fbbd276130bee1701e2a0c2778
-  // ext-x15-tuple-upcast-below-v3-accept#0 : Tuple(IntConstant(1), Upcast(IntConstant(1), SLong$)).
-  const TUPLE_UPCAST_VALUE = "860204027e040205";
-
   it("lands the cursor exactly past the consumed expression", () => {
-    // The appended sentinel byte turns any over-read into a bounds throw instead of a pass.
+    // The sentinel sits just past the expression: the cursor assertion below catches any under-
+    // or over-read (a one-byte over-read consumes the sentinel rather than throwing), and the
+    // sentinel reading back as 0 pins the landing point to the expression's end.
     const reader = new SigmaByteReader(new Uint8Array([...hex.decode(TUPLE_UPCAST_VALUE), 0]));
     const parsed = parseExtensionExpression(reader);
     expect(parsed.byteLength).toBe(8);
