@@ -50,7 +50,7 @@ describe("extension expression parser (accept-side verdicts)", () => {
     const atV3 = deserializeTransaction(hex.decode(TX_V5_0), { ergoTreeVersion: 3 });
 
     expect(atV2.inputs[0]).toMatchObject({ extension: { "0": TUPLE_UPCAST_VALUE } });
-    expect(atV2).toEqual(atV3);
+    expect(atV3.inputs[0]).toMatchObject({ extension: { "0": TUPLE_UPCAST_VALUE } });
   });
 
   // v6/authored/Transaction.extension_evaluated_values.json#4 @ a5863040304f39fbbd276130bee1701e2a0c2778

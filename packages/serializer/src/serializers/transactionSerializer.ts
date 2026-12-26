@@ -11,7 +11,11 @@ import { SigmaByteReader, SigmaByteWriter } from "../coders";
 import { SConstant } from "../sigmaConstant";
 import type { ByteInput } from "../types/constructors";
 import { deserializeEmbeddedBox, serializeBox } from "./boxSerializer";
-import { parseExtensionExpression, type ParsedExtensionExpression } from "./extensionExpression";
+import {
+  parseExtensionExpression,
+  type ParsedExtensionExpression,
+  stripUpcastForVersion
+} from "./extensionExpression";
 import { LAST_CONSTANT_CODE } from "./opCodes";
 
 type Nullish<T> = T | null | undefined;
@@ -19,7 +23,8 @@ type Input = UnsignedInput | SignedInput;
 type Transaction = UnsignedTransaction | SignedTransaction;
 
 export type SerializeTransactionOptions = {
-  /** ErgoTree version of the transaction. Currently inert: encoding is version-agnostic. */
+  /** ErgoTree version of the transaction. Below version 3, each context-extension value is
+   * written with sigma-state's Upcast-over-Constant strip applied; version 3+ writes it as-is. */
   ergoTreeVersion?: number;
 };
 
@@ -83,7 +88,7 @@ function writeProof(writer: SigmaByteWriter, proof: Nullish<string>): void {
 function writeExtension(
   writer: SigmaByteWriter,
   extension: Nullish<Record<string, string | undefined>>,
-  _ergoTreeVersion?: number
+  ergoTreeVersion?: number
 ): void {
   if (!extension) {
     writer.write(0);
@@ -109,7 +114,9 @@ function writeExtension(
     throw new Error(`Context extension entry count ${values.length} exceeds maximum 127.`);
   }
 
-  writer.writeU8PrefixedArray(values, (w, [id, value]) => w.write(id).writeHex(value));
+  writer.writeU8PrefixedArray(values, (w, [id, value]) =>
+    w.write(id).writeHex(stripUpcastForVersion(value, ergoTreeVersion))
+  );
 }
 
 function getDistinctTokenIds(outputs: readonly BoxCandidate<Amount>[]) {
@@ -127,7 +134,8 @@ export type DeserializeTransactionOptions = {
    */
   signed?: boolean;
   /** ErgoTree version of the transaction. When set, expression-framed context-extension
-   * values are parsed as expressions; when absent, parsing is version-agnostic. */
+   * values are parsed as expressions and the id hashes the below-v3 Upcast-stripped form;
+   * when absent, parsing is version-agnostic. */
   ergoTreeVersion?: number;
 };
 
@@ -165,7 +173,7 @@ export function deserializeTransaction(
         .writeHex(input.boxId)
         .write(0)
         .writeU8PrefixedArray([...input.extension], (w, [key, value]) =>
-          w.write(key).writeHex(value)
+          w.write(key).writeHex(stripUpcastForVersion(value, ergoTreeVersion))
         )
     )
     .writeBytes(reader.bytes.subarray(reader.cursor))

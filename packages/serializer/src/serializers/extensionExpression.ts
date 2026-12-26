@@ -133,3 +133,50 @@ export function parseExtensionBytes(
   }
   return parsed;
 }
+
+/**
+ * Returns the extension value's hex with sigma-state's below-v3 Upcast-over-Constant strip
+ * applied (`ValueSerializer.serializable`). At ergoTree version 3+, for constant-framed values,
+ * and for input that does not parse, the hex is returned unchanged.
+ */
+export function stripUpcastForVersion(hexValue: string, ergoTreeVersion?: number): string {
+  if (ergoTreeVersion === undefined || ergoTreeVersion >= 3) {
+    return hexValue;
+  }
+
+  let parsed: ParsedExtensionExpression;
+  try {
+    parsed = parseExtensionBytes(hexValue);
+  } catch {
+    return hexValue;
+  }
+
+  return stripNode(parsed);
+}
+
+/** Replaces each Upcast whose operand is a Constant with the operand's bytes, recursively. */
+function stripNode(node: ParsedExtensionExpression): string {
+  if (node.kind === "constant") {
+    return node.bytes;
+  }
+
+  if (node.kind === "upcast" && node.inner !== undefined) {
+    if (node.inner.kind === "constant") {
+      return node.inner.bytes;
+    }
+    // Keep the opcode and target type, strip the operand in place.
+    return (
+      node.bytes.slice(0, 2) +
+      stripNode(node.inner) +
+      node.bytes.slice(2 + 2 * node.inner.byteLength)
+    );
+  }
+
+  if (node.kind === "collection" && node.elements !== undefined) {
+    const operandBytes = node.elements.reduce((sum, element) => sum + element.byteLength, 0);
+    const headerHexLength = 2 * (node.byteLength - operandBytes);
+    return node.bytes.slice(0, headerHexLength) + node.elements.map(stripNode).join("");
+  }
+
+  return node.bytes;
+}
