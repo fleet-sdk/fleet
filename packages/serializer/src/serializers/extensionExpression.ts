@@ -84,9 +84,12 @@ function parseNode(
   }
 
   switch (tag) {
-    // u8 count, E x count
+    // i8 count, E x count
     case OpCodes.TUPLE: {
-      const count = reader.readByte();
+      const count = reader.readI8();
+      if (count < 0) {
+        throw new Error(`Negative amount of tuple elements: ${count}.`);
+      }
       const elements: ParsedExtensionExpression[] = [];
       for (let i = 0; i < count; i++) elements.push(parseElement(reader, treeVersion));
       return node(reader, start, tag, "collection", { elements });

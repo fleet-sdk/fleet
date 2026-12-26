@@ -8,8 +8,14 @@ import {
   SAFE_MIN_BOX_VALUE,
   TransactionBuilder
 } from "@fleet-sdk/core";
-import { utf8 } from "@fleet-sdk/crypto";
-import { SBool, SByte, SColl } from "@fleet-sdk/serializer";
+import { blake2b256, hex, utf8 } from "@fleet-sdk/crypto";
+import {
+  SBool,
+  SByte,
+  SColl,
+  deserializeTransaction,
+  serializeTransaction
+} from "@fleet-sdk/serializer";
 import * as otherCore from "packages/core/src";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MockChain } from "./mockChain";
@@ -716,5 +722,27 @@ describe("Contract execution and chain mocking", () => {
     expect(ErgoBox.validate(aliceBox2)).to.be.true;
     expect(ErgoBox.validate(minerBox2)).to.be.true;
     expect(ErgoBox.validate(bobBox2)).to.be.true;
+  });
+
+  it("Should pin the serializeTransaction bytes and derived transactionId of a plain object with a context extension", () => {
+    // Wire bytes from
+    // https://github.com/mwaddip/santa/blob/59e17bcfc6901c612b8677829e1b5278d072329c/vectors/wire/v6/authored/Transaction.context_extension_duplicate_ids.json
+    // ext-dup-ids-05-07-05-collapse#0: duplicate extension keys 5 and 7; hexless: the reference
+    // parses it and writes back the collapsed form (expected_bytes_hex), transaction id
+    // 048b3d0ce1f857b53652fa6aa06af2fa4265c857ce20998e18fbc202179752a1.
+    const FIXTURE =
+      "01a05d90c50251aea28100ccaa1da38004fb5a04154bfa300a600f3c10d130816a00030504020704040504060000018094ebdc030008d3010000";
+    const COLLAPSED =
+      "01a05d90c50251aea28100ccaa1da38004fb5a04154bfa300a600f3c10d130816a00020504060704040000018094ebdc030008d3010000";
+    const TRANSACTION_ID = "048b3d0ce1f857b53652fa6aa06af2fa4265c857ce20998e18fbc202179752a1";
+
+    // The deserialized inputs carry only boxId and extension, so MockChain.execute cannot run
+    // the prover on them; this mirrors the plain-object branch (raw serializeTransaction, id =
+    // blake2b256 of those bytes) that the shared-transactionId test above exercises transitively.
+    const txObject = deserializeTransaction(FIXTURE);
+    const serialized = serializeTransaction(txObject);
+
+    expect(hex.encode(serialized.toBytes())).to.be.equal(COLLAPSED);
+    expect(hex.encode(blake2b256(serialized.toBytes()))).to.be.equal(TRANSACTION_ID);
   });
 });
