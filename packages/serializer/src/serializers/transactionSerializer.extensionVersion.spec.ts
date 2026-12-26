@@ -10,7 +10,7 @@ import {
   deserializableTxVectors,
   unsignedTransactionVectors
 } from "../_test-vectors/transactionVectors";
-import { stripUpcastForVersion } from "./extensionExpression";
+import { parseExtensionBytes, stripUpcastForVersion } from "./extensionExpression";
 import { deserializeTransaction, serializeTransaction } from "./transactionSerializer";
 
 // Wire bytes from
@@ -32,6 +32,12 @@ const V5_0_STRIPPED_VALUE = "860204020402";
 const V5_3_INPUT =
   "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d71000100860204027ea305000001c0843d0008d3010000";
 const V5_3_VALUE = "860204027ea305";
+//
+// Nested shape: Tuple(IntConstant(1), Upcast(Upcast(IntConstant(1), SLong), SLong)). Below v3 the
+// reference strips the inner Upcast-over-Constant down to its operand and keeps the outer opcode
+// and target type (jvmprobe, sigma-state 6.0.7).
+const NESTED_UPCAST_VALUE = "860204027e7e04020505";
+const NESTED_UPCAST_VALUE_STRIPPED = "860204027e040205";
 
 describe("Transaction serializer ergoTreeVersion knob", () => {
   // Constant-framed extension value, as in the context-extension tests of
@@ -89,6 +95,18 @@ describe("Transaction serializer ergoTreeVersion knob", () => {
 
     it("leaves an Upcast over HEIGHT unchanged below version 3 (v5 #3)", () => {
       expect(stripUpcastForVersion(V5_3_VALUE, 2)).toBe(V5_3_VALUE);
+    });
+
+    it("recursively strips an Upcast over a Constant nested inside another Upcast below version 3", () => {
+      expect(stripUpcastForVersion(NESTED_UPCAST_VALUE, 2)).toBe(NESTED_UPCAST_VALUE_STRIPPED);
+    });
+
+    it("returns the hex unchanged when the extension value does not parse", () => {
+      // The v5 #0 value cut after the tuple header and the first element's type byte: the parser
+      // rejects it, and the strip must return the input unchanged rather than throw.
+      const unparseable = V5_0_VALUE.slice(0, 6);
+      expect(() => parseExtensionBytes(unparseable)).toThrow(RangeError);
+      expect(stripUpcastForVersion(unparseable, 2)).toBe(unparseable);
     });
   });
 
