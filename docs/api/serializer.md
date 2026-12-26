@@ -303,8 +303,17 @@ function estimateBoxSize(box: Box<Amount> | BoxCandidate<Amount>, withValue?: Am
 Serializes a signed or unsigned transaction. Throws for context extension variable IDs outside 0–127.
 
 ```ts
-function serializeTransaction(transaction: UnsignedTransaction | SignedTransaction): SigmaByteWriter
+function serializeTransaction(
+  transaction: UnsignedTransaction | SignedTransaction,
+  options?: SerializeTransactionOptions
+): SigmaByteWriter
 ```
+
+- **options.ergoTreeVersion**: the ErgoTree version of the transaction. Below version 3, every `Upcast` over a constant in a context extension value is written as the constant's bytes, at any depth in the value. Version 3 and above, and an omitted option, write the values unchanged.
+
+| Type | Definition |
+| --- | --- |
+| `SerializeTransactionOptions` | `{ ergoTreeVersion?: number }` |
 
 ### deserializeTransaction()
 
@@ -321,11 +330,12 @@ function deserializeTransaction(
 ```
 
 - **options.signed**: `true` returns all inputs as signed, `false` returns them as unsigned and drops any proofs. If omitted, inputs are returned as signed when at least one has a proof. Set it when a signed transaction may only spend contracts, because its bytes can be identical to those of an unsigned one.
-- **Throws** if bytes are left over after the transaction.
+- **options.ergoTreeVersion**: the ErgoTree version of the transaction. When set, context extension values framed as expressions are parsed as expressions, and the id hashes each value's below-version-3 stripped form: an `Upcast` over a constant replaced by the constant's bytes. The records keep the unstripped values, so serializing a parsed transaction without the option reproduces its original bytes. Constant-framed values parse the same with or without the option. Expression parsing does not apply the `Coll` element resolvability check that constant parsing enforces: constant parsing throws `Parsing error: Coll element type '...' is not resolvable.` when an element type contains a type variable or a function type with zero, several, or type parameters.
+- **Throws** if bytes are left over after the transaction, or if an extension value is framed as an expression while the option is absent.
 
 | Type | Definition |
 | --- | --- |
-| `DeserializeTransactionOptions` | `{ signed?: boolean }` |
+| `DeserializeTransactionOptions` | `{ signed?: boolean; ergoTreeVersion?: number }` |
 
 ### readErgoTree()
 
