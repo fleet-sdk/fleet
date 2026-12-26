@@ -355,9 +355,11 @@ Low-level serializer for constant data of a given type.
 ```ts
 const dataSerializer: {
   serialize(data: unknown, type: SType, writer: SigmaByteWriter): SigmaByteWriter;
-  deserialize(type: SType, reader: SigmaByteReader): unknown;
+  deserialize(type: SType, reader: SigmaByteReader, bypassCollBan?: boolean): unknown;
 };
 ```
+
+- **bypassCollBan**: defaults to `false`. When `true`, it bypasses the `Coll` element resolvability check that constant parsing enforces, the same behavior the `deserializeTransaction()` `options.ergoTreeVersion` expression-framing path uses.
 
 ### typeSerializer
 
