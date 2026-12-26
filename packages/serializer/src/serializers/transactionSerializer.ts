@@ -216,7 +216,7 @@ function readRawInput(reader: SigmaByteReader, ergoTreeVersion?: number): RawInp
     if (ergoTreeVersion !== undefined && reader.bytes[reader.cursor] > LAST_CONSTANT_CODE) {
       let expression: ParsedExtensionExpression;
       try {
-        expression = parseExtensionExpression(reader);
+        expression = parseExtensionExpression(reader, ergoTreeVersion);
       } catch (err) {
         throw new Error(`Parsing error: ${(err as Error).message}`);
       }

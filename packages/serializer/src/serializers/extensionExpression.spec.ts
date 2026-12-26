@@ -1,7 +1,9 @@
 import { hex } from "@fleet-sdk/crypto";
 import { describe, expect, it } from "vitest";
 import { unsignedTransactionVectors } from "../_test-vectors/transactionVectors";
-import { parseExtensionBytes } from "./extensionExpression";
+import { SigmaByteReader } from "../coders";
+import { parseExtensionBytes, parseExtensionExpression } from "./extensionExpression";
+import { OpCodes } from "./opCodes";
 import { deserializeTransaction, serializeTransaction } from "./transactionSerializer";
 
 describe("extension expression parser (accept-side verdicts)", () => {
@@ -180,5 +182,173 @@ describe("extension expression parser (accept-side verdicts)", () => {
       extension: { "0": CONSTANT_FRAMED_VALUE }
     });
     expect(withKnob).toEqual(withoutKnob);
+  });
+});
+
+describe("extension expression parser (rejection-side verdicts)", () => {
+  // v5/authored/Transaction.extension_evaluated_values.json#1 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-c2-coll-of-func-below-v3-reject#1 : an empty Coll[(Int, Int) => Int]; the JVM rejects it
+  // below tree v3 (rule 1008: the function type code 0x70 is not a type).
+  const TX_V5_1 =
+    "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d710001008300700204040400000001c0843d0008d3010000";
+  // v5/authored/Transaction.extension_evaluated_values.json#2 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-c2-coll-of-func-one-arg-below-v3-reject#2 : the same with Coll[(Int) => Int].
+  const TX_V5_2 =
+    "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d7100010083007001040400000001c0843d0008d3010000";
+
+  it("rejects a collection of functions below ergoTree version 3", () => {
+    expect(() => deserializeTransaction(hex.decode(TX_V5_1), { ergoTreeVersion: 2 })).toThrow(
+      /^Parsing error: Collection of function type requires ergoTree version 3 or above\.$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V5_2), { ergoTreeVersion: 2 })).toThrow(
+      /^Parsing error: Collection of function type requires ergoTree version 3 or above\.$/
+    );
+  });
+
+  // v6/authored/Transaction.extension_evaluated_values.json#16 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-n2-height-reject#16 : v = a3, bare HEIGHT — not an EvaluatedValue, so the JVM rejects it
+  // at both tree versions (ClassCastException Height$ -> EvaluatedValue).
+  const TX_V6_16 =
+    "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d71000100a3000001c0843d0008d3010000";
+
+  it("rejects bare HEIGHT at the extension root", () => {
+    expect(() => deserializeTransaction(hex.decode(TX_V6_16), { ergoTreeVersion: 2 })).toThrow(
+      /^Parsing error: HEIGHT is not allowed at the extension root\.$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V6_16), { ergoTreeVersion: 3 })).toThrow(
+      /^Parsing error: HEIGHT is not allowed at the extension root\.$/
+    );
+  });
+
+  // v6/authored/Transaction.extension_evaluated_values.json#0 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-x1-trueleaf-accept#0 : v = 7f, TrueLeaf. Blessed accept; fleet diverges (see test).
+  const TX_V6_0 =
+    "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d710001007f000001c0843d0008d3010000";
+  // v6/authored/Transaction.extension_evaluated_values.json#1 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-x2-falseleaf-accept#1 : v = 80, FalseLeaf. Blessed accept; fleet diverges (see test).
+  const TX_V6_1 =
+    "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d7100010080000001c0843d0008d3010000";
+
+  it("rejects TRUE/FALSE leaves at both knob states", () => {
+    // Blessed v6#0/#1 are accepts: the JVM normalizes 7f to constant True (0101) and 80 to
+    // constant False (0100) — see each entry's expected_bytes_hex. Fleet intentionally diverges.
+    expect(() => deserializeTransaction(hex.decode(TX_V6_0), { ergoTreeVersion: 2 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0x7f'$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V6_0), { ergoTreeVersion: 3 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0x7f'$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V6_1), { ergoTreeVersion: 2 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0x80'$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V6_1), { ergoTreeVersion: 3 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0x80'$/
+    );
+  });
+
+  // v6/authored/Transaction.extension_evaluated_values.json#15 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-n1-placeholder-reject#15 : a bare ConstantPlaceholder (tag 0x73). The JVM rejects it
+  // (ArrayIndexOutOfBounds at byte 38); fleet errors on the unknown type code.
+  const TX_V6_15 =
+    "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d710001007300000001c0843d0008d3010000";
+  // v6/authored/Transaction.extension_evaluated_values.json#18 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-n4-tuple-placeholder-reject#18 : a tuple containing a ConstantPlaceholder element. The
+  // JVM rejects it too (ArrayIndexOutOfBounds at byte 42); fleet errors inside the tuple.
+  const TX_V6_18 =
+    "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d71000100860204027300000001c0843d0008d3010000";
+
+  it("rejects a ConstantPlaceholder at both knob states", () => {
+    expect(() => deserializeTransaction(hex.decode(TX_V6_15), { ergoTreeVersion: 2 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0x73'$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V6_15), { ergoTreeVersion: 3 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0x73'$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V6_18), { ergoTreeVersion: 2 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0x73'$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V6_18), { ergoTreeVersion: 3 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0x73'$/
+    );
+  });
+
+  // v6/authored/Transaction.extension_evaluated_values.json#19 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-n5-tuple-getvar-reject#19 : a tuple containing a GetVar element (tag 0xe3). The JVM
+  // rejects the V6 type in a context extension (rule 1019 at byte 43); fleet errors on the tag.
+  const TX_V6_19 =
+    "0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d7100010086020402e30004000001c0843d0008d3010000";
+
+  it("rejects a GetVar expression at both knob states", () => {
+    expect(() => deserializeTransaction(hex.decode(TX_V6_19), { ergoTreeVersion: 2 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0xe3'$/
+    );
+    expect(() => deserializeTransaction(hex.decode(TX_V6_19), { ergoTreeVersion: 3 })).toThrow(
+      /^Parsing error: Parsing Error: Unexpected type code '0xe3'$/
+    );
+  });
+});
+
+describe("extension expression parser (malformed input)", () => {
+  // v5/authored/Transaction.extension_evaluated_values.json#0 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-x15-tuple-upcast-below-v3-accept#0 : Tuple(IntConstant(1), Upcast(IntConstant(1), SLong$)).
+  const TUPLE_UPCAST_VALUE = "860204027e040205";
+  // v5/authored/Transaction.extension_evaluated_values.json#1 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-c2-coll-of-func-below-v3-reject#1 : Coll[(Int, Int) => Int], empty.
+  const COLL_OF_FUNC_VALUE = "8300700204040400";
+  // v6/authored/Transaction.extension_evaluated_values.json#16 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-n2-height-reject#16 : the HEIGHT expression.
+  const HEIGHT_VALUE = "a3";
+
+  it("rejects a tuple truncated mid-element", () => {
+    // Cut the cited region after the first element's type byte: its SInt data has no byte left.
+    const region = hex.decode(TUPLE_UPCAST_VALUE).slice(0, 3);
+    const parse = () => parseExtensionExpression(new SigmaByteReader(region));
+    expect(parse).toThrow(RangeError);
+    expect(parse).toThrow(/^Reading a byte at position 3 exceeds the input length of 3 bytes$/);
+  });
+
+  it("rejects an over-long VLQ count that runs past the region", () => {
+    // The cited COLL count prefix re-encoded with a redundant continuation (0x80): hexless
+    // confirms the reference stops at byte 2 (BufferUnderflowException); count 0's minimal
+    // form is the single byte 00.
+    const region = hex.decode(COLL_OF_FUNC_VALUE).slice(0, 2);
+    region[1] = 0x80;
+    const parse = () => parseExtensionExpression(new SigmaByteReader(region));
+    expect(parse).toThrow(RangeError);
+    expect(parse).toThrow(/^Reading a byte at position 2 exceeds the input length of 2 bytes$/);
+  });
+
+  it("rejects a tuple count above the remaining region bytes", () => {
+    // u8 count set to the full region length — above the bytes left after tag and count, so
+    // element parsing runs off the end.
+    const region = hex.decode(TUPLE_UPCAST_VALUE);
+    region[1] = region.length;
+    const parse = () => parseExtensionExpression(new SigmaByteReader(region));
+    expect(parse).toThrow(RangeError);
+    expect(parse).toThrow(/^Reading a byte at position 8 exceeds the input length of 8 bytes$/);
+  });
+
+  it("rejects a type code absent from both dispatch tables", () => {
+    // OpCodes.OPTION_GET (0xe4) is in neither the typeSerializer dispatch (codes <= 0x70) nor
+    // the expression switch, so the terminal throw names it.
+    const region = hex.decode(HEIGHT_VALUE);
+    region[0] = OpCodes.OPTION_GET;
+    const parse = () => parseExtensionExpression(new SigmaByteReader(region));
+    expect(parse).toThrow(/^Parsing Error: Unexpected type code '0xe4'$/);
+  });
+});
+
+describe("extension expression parser (cursor advance)", () => {
+  // v5/authored/Transaction.extension_evaluated_values.json#0 @ a5863040304f39fbbd276130bee1701e2a0c2778
+  // ext-x15-tuple-upcast-below-v3-accept#0 : Tuple(IntConstant(1), Upcast(IntConstant(1), SLong$)).
+  const TUPLE_UPCAST_VALUE = "860204027e040205";
+
+  it("lands the cursor exactly past the consumed expression", () => {
+    // The appended sentinel byte turns any over-read into a bounds throw instead of a pass.
+    const reader = new SigmaByteReader(new Uint8Array([...hex.decode(TUPLE_UPCAST_VALUE), 0]));
+    const parsed = parseExtensionExpression(reader);
+    expect(parsed.byteLength).toBe(8);
+    expect(reader.cursor).toBe(parsed.byteLength);
+    expect(reader.readByte()).toBe(0);
   });
 });

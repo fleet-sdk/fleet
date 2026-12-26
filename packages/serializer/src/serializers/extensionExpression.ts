@@ -1,6 +1,7 @@
 import { hex } from "@fleet-sdk/crypto";
 import { SigmaByteReader } from "../coders";
 import { SConstant } from "../sigmaConstant";
+import { SFuncType } from "../types";
 import { dataSerializer } from "./dataSerializer";
 import { LAST_CONSTANT_CODE, OpCodes } from "./opCodes";
 import { typeSerializer } from "./typeSerializer";
@@ -45,14 +46,36 @@ function node(
 }
 
 /**
- * Consumes exactly one serialized extension expression from the reader's current position,
- * advancing the cursor by the bytes it consumed. Layouts follow sigma-rust `ergotree-ir`
- * (`serialization/expr.rs::parse_with_tag`), as `expressionSkipper.ts` does.
+ * Consumes exactly one serialized extension expression (the extension ROOT) from the reader's
+ * current position, advancing the cursor by the bytes it consumed. Layouts follow sigma-rust
+ * `ergotree-ir` (`serialization/expr.rs::parse_with_tag`), as `expressionSkipper.ts` does.
  */
-export function parseExtensionExpression(reader: SigmaByteReader): ParsedExtensionExpression {
+export function parseExtensionExpression(
+  reader: SigmaByteReader,
+  treeVersion?: number
+): ParsedExtensionExpression {
   const start = reader.cursor;
   const tag = reader.readByte();
+  if (tag === OpCodes.HEIGHT) {
+    // A bare HEIGHT is not an EvaluatedValue; HEIGHT is only valid as an operand.
+    throw new Error("HEIGHT is not allowed at the extension root.");
+  }
+  return parseNode(reader, start, tag, treeVersion);
+}
 
+/** Reads one operand-position expression: start + tag, then the node parser (no root check). */
+function parseElement(reader: SigmaByteReader, treeVersion?: number): ParsedExtensionExpression {
+  const start = reader.cursor;
+  const tag = reader.readByte();
+  return parseNode(reader, start, tag, treeVersion);
+}
+
+function parseNode(
+  reader: SigmaByteReader,
+  start: number,
+  tag: number,
+  treeVersion?: number
+): ParsedExtensionExpression {
   if (tag <= LAST_CONSTANT_CODE) {
     // the tag is the first byte of the constant's type serialization
     const type = typeSerializer.deserialize(reader, tag);
@@ -65,24 +88,29 @@ export function parseExtensionExpression(reader: SigmaByteReader): ParsedExtensi
     case OpCodes.TUPLE: {
       const count = reader.readByte();
       const elements: ParsedExtensionExpression[] = [];
-      for (let i = 0; i < count; i++) elements.push(parseExtensionExpression(reader));
+      for (let i = 0; i < count; i++) elements.push(parseElement(reader, treeVersion));
       return node(reader, start, tag, "collection", { elements });
     }
     // vlq count, T, E x count
     case OpCodes.COLL: {
       const count = reader.readUInt();
-      typeSerializer.deserialize(reader); // element type, not recorded on the node
+      const elementType = typeSerializer.deserialize(reader); // element type, not recorded on the node
+      // Below ergoTree v3 a function type is not a type the reference accepts (rule 1008).
+      if (treeVersion !== undefined && treeVersion < 3 && elementType instanceof SFuncType) {
+        throw new Error("Collection of function type requires ergoTree version 3 or above.");
+      }
       const elements: ParsedExtensionExpression[] = [];
-      for (let i = 0; i < count; i++) elements.push(parseExtensionExpression(reader));
+      for (let i = 0; i < count; i++) elements.push(parseElement(reader, treeVersion));
       return node(reader, start, tag, "collection", { elements });
     }
     // E, T
     case OpCodes.UPCAST: {
-      const inner = parseExtensionExpression(reader);
+      const inner = parseElement(reader, treeVersion);
       const target = typeSerializer.deserialize(reader);
       return node(reader, start, tag, "upcast", { inner, targetTypeCode: target.code });
     }
     case OpCodes.HEIGHT:
+      // Operand position only — the root dispatch above rejects a bare HEIGHT.
       return node(reader, start, tag, "expression", {});
     default:
       // Unknown tags are rejected by the type serializer's terminal throw, which names the byte.
@@ -94,9 +122,12 @@ export function parseExtensionExpression(reader: SigmaByteReader): ParsedExtensi
 /**
  * Parses a full extension value from its hex form, rejecting trailing bytes.
  */
-export function parseExtensionBytes(input: string): ParsedExtensionExpression {
+export function parseExtensionBytes(
+  input: string,
+  treeVersion?: number
+): ParsedExtensionExpression {
   const reader = new SigmaByteReader(input);
-  const parsed = parseExtensionExpression(reader);
+  const parsed = parseExtensionExpression(reader, treeVersion);
   if (!reader.isEmpty) {
     throw new Error("Parsing error: trailing bytes after extension expression.");
   }
