@@ -199,8 +199,6 @@ type RawInput = {
   boxId: string;
   proofBytes: string;
   extension: Map<number, string>;
-  /** Parsed shapes of expression-framed values; present only when the parser ran. */
-  expressions?: Map<number, ParsedExtensionExpression>;
 };
 
 function readRawInput(reader: SigmaByteReader, ergoTreeVersion?: number): RawInput {
@@ -215,7 +213,6 @@ function readRawInput(reader: SigmaByteReader, ergoTreeVersion?: number): RawInp
   // first position. A Map does the same and keeps wire order, while an object sorts the keys.
   // Above 4 distinct keys SigmaState uses hash map order, which is not reproduced here.
   const extension = new Map<number, string>();
-  let expressions: Map<number, ParsedExtensionExpression> | undefined;
   for (let i = 0; i < extensionLength; i++) {
     const key = reader.readI8();
     if (key < 0) {
@@ -229,11 +226,10 @@ function readRawInput(reader: SigmaByteReader, ergoTreeVersion?: number): RawInp
         throw new Error(`Parsing error: ${(err as Error).message}`);
       }
       extension.set(key, expression.bytes);
-      (expressions ??= new Map()).set(key, expression);
     } else {
       extension.set(key, SConstant.from(reader).toHex());
     }
   }
 
-  return { boxId, proofBytes, extension, ...(expressions ? { expressions } : {}) };
+  return { boxId, proofBytes, extension };
 }

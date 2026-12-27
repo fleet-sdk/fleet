@@ -11,17 +11,17 @@ import { typeSerializer } from "./typeSerializer";
  * carrying the verbatim bytes it consumed.
  */
 export type ParsedExtensionExpression = {
-  /** expression type code (0x86 TUPLE, 0x83 COLL, 0x7e UPCAST, 0x7d DOWNCAST,
+  /** expression type code (0x86 TUPLE, 0x83 COLL, 0x7e UPCAST,
    *  0xa3 HEIGHT, 0x73 CONSTANT_PLACEHOLDER, 0x70-range func, ...). */
   typeCode: number;
-  kind: "constant" | "collection" | "upcast" | "downcast" | "expression";
+  kind: "constant" | "collection" | "upcast" | "expression";
   /** parsed constant (only when kind === "constant"). */
   constant?: SConstant;
   /** tuple/coll elements (only when kind === "collection"). */
   elements?: ParsedExtensionExpression[];
-  /** operand (upcast/downcast/expression wrappers). */
+  /** operand (upcast/expression wrappers). */
   inner?: ParsedExtensionExpression;
-  /** target type code for upcast/downcast. */
+  /** target type code for upcast. */
   targetTypeCode?: number;
   /** exact hex consumed by this node, for verbatim write-back of non-stripped parts. */
   bytes: string;

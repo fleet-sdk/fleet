@@ -234,6 +234,12 @@ describe("Transaction serializer ergoTreeVersion knob", () => {
     );
   });
 
+  it("throws when deserializing a coll-framed extension value without the knob", () => {
+    expect(() => deserializeTransaction(V5_1_INPUT)).toThrow(
+      "Parsing Error: Unexpected type code '0x83'"
+    );
+  });
+
   it("strips the extension bytes in a signed input's spending proof (v5 #0 value)", () => {
     const baseTx = deserializableTxVectors[0].tx;
     const signedTx = {
