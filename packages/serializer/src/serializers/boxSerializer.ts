@@ -8,9 +8,9 @@ import type {
 } from "@fleet-sdk/common";
 import { blake2b256, hex } from "@fleet-sdk/crypto";
 import { SigmaByteReader, SigmaByteWriter, estimateVLQSize } from "../coders";
-import { SConstant } from "../sigmaConstant";
 import type { ByteInput } from "../types/constructors";
 import { readErgoTree } from "./ergoTreeSerializer";
+import { readEvaluatedValue } from "./evaluatedValue";
 
 const MAX_UINT16_VALUE = 65535;
 
@@ -134,6 +134,99 @@ export function estimateBoxSize(
   return size;
 }
 
+export type EmbeddedBoxCandidate = {
+  box: Omit<Box<bigint>, "boxId" | "transactionId" | "index">;
+  canonicalEmbeddedBytes: Uint8Array;
+  canonicalFullPrefixBytes: Uint8Array;
+  rawFullPrefixSize: number;
+};
+
+/**
+ * Internal helper used by `deserializeTransaction` so that the transaction id and every
+ * output's `boxId` both hash canonicalized register bytes.
+ */
+export function readEmbeddedBoxCandidate(
+  reader: SigmaByteReader,
+  distinctTokenIds: string[]
+): EmbeddedBoxCandidate {
+  const boxStart = reader.cursor;
+
+  const value = reader.readBigUInt();
+  const ergoTree = hex.encode(readErgoTree(reader));
+  const creationHeight = reader.readUInt();
+  const headerEnd = reader.cursor;
+
+  const assets = readTokens(reader, distinctTokenIds);
+  const regsStart = reader.cursor;
+
+  const { registers: additionalRegisters, canonicalized, regBytesLen } = readRegisters(reader);
+  const boxEnd = reader.cursor;
+
+  let canonicalEmbeddedBytes: Uint8Array;
+  if (canonicalized) {
+    const beforeRegs = reader.bytes.subarray(boxStart, regsStart);
+    const w = new SigmaByteWriter(beforeRegs.length + 1 + regBytesLen).writeBytes(beforeRegs);
+    writeRegisters(w, additionalRegisters);
+    canonicalEmbeddedBytes = w.toBytes();
+  } else {
+    canonicalEmbeddedBytes = reader.bytes.subarray(boxStart, boxEnd);
+  }
+
+  const headerSlice = reader.bytes.subarray(boxStart, headerEnd);
+  let tokensFullSize = 1;
+  for (const asset of assets) {
+    tokensFullSize += 32 + estimateVLQSize(asset.amount);
+  }
+
+  const rawFullPrefixSize = headerSlice.length + tokensFullSize + (boxEnd - regsStart);
+  const fullPrefixWriter = new SigmaByteWriter(
+    headerSlice.length + tokensFullSize + 1 + regBytesLen
+  )
+    .writeBytes(headerSlice)
+    .writeU8PrefixedArray(assets, (w, asset) =>
+      w.writeHex(asset.tokenId).writeBigUInt(asset.amount)
+    );
+  writeRegisters(fullPrefixWriter, additionalRegisters);
+
+  return {
+    box: {
+      value,
+      ergoTree,
+      creationHeight,
+      assets,
+      additionalRegisters
+    },
+    canonicalEmbeddedBytes,
+    canonicalFullPrefixBytes: fullPrefixWriter.toBytes(),
+    rawFullPrefixSize
+  };
+}
+
+export function finalizeEmbeddedBox(
+  candidate: EmbeddedBoxCandidate,
+  transactionId: string,
+  index: number
+): Box<bigint> {
+  const suffixSize = 32 + estimateVLQSize(index);
+  if (candidate.rawFullPrefixSize + suffixSize > 4_096) {
+    throw new RangeError(
+      `Serialized box size ${candidate.rawFullPrefixSize + suffixSize} exceeds maximum 4096 bytes.`
+    );
+  }
+
+  const writer = new SigmaByteWriter(candidate.canonicalFullPrefixBytes.length + suffixSize)
+    .writeBytes(candidate.canonicalFullPrefixBytes)
+    .writeHex(transactionId)
+    .writeUInt(index);
+
+  return {
+    boxId: hex.encode(blake2b256(writer.toBytes())),
+    ...candidate.box,
+    transactionId,
+    index
+  };
+}
+
 /**
  * Deserializes a box embedded in a transaction.
  *
@@ -153,45 +246,11 @@ export function deserializeEmbeddedBox(
   transactionId: string,
   index: number
 ): Box<bigint> {
-  // SigmaByteReader moves the cursor on read, so we need to save the current position to
-  // track read bytes.
-  let begin = reader.cursor;
-
-  const value = reader.readBigUInt();
-  const ergoTree = hex.encode(readErgoTree(reader));
-  const creationHeight = reader.readUInt();
-
-  // Calculating the BoxID needs the full box data, so to avoid serialization road-trips,
-  // we will accumulate the the box data in a SigmaByteWriter and then calculate the hash
-  // from the its bytes.
-  const boxIdWriter = new SigmaByteWriter(4_096) // max size of a box
-    .writeBytes(reader.bytes.subarray(begin, reader.cursor)); // copy the bytes read so far
-
-  const assets = readTokens(reader, distinctTokenIds);
-
-  // TokenIDs need to be written in the full box writer (token count is UByte)
-  boxIdWriter.writeU8PrefixedArray(assets, (w, asset) =>
-    w.writeHex(asset.tokenId).writeBigUInt(asset.amount)
-  );
-
-  begin = reader.cursor; // save the current cursor position again to track the registers bytes
-  const additionalRegisters = readRegisters(reader);
-
-  boxIdWriter
-    .writeBytes(reader.bytes.subarray(begin, reader.cursor)) // write the registers
-    .writeHex(transactionId)
-    .writeUInt(index);
-
-  return {
-    boxId: hex.encode(blake2b256(boxIdWriter.toBytes())),
-    value,
-    ergoTree,
-    creationHeight,
-    assets,
-    additionalRegisters,
+  return finalizeEmbeddedBox(
+    readEmbeddedBoxCandidate(reader, distinctTokenIds),
     transactionId,
     index
-  };
+  );
 }
 
 export function deserializeBox(
@@ -206,7 +265,7 @@ export function deserializeBox(
     ergoTree: hex.encode(readErgoTree(reader)),
     creationHeight: reader.readUInt(),
     assets: readTokens(reader),
-    additionalRegisters: readRegisters(reader),
+    additionalRegisters: readRegisters(reader).registers,
     transactionId: hex.encode(reader.readBytes(32)),
     index: reader.readUInt()
   };
@@ -222,18 +281,26 @@ function readTokens(reader: SigmaByteReader, tokenIds?: string[]): TokenAmount<b
   }));
 }
 
-function readRegisters(reader: SigmaByteReader): NonMandatoryRegisters {
+function readRegisters(reader: SigmaByteReader): {
+  registers: NonMandatoryRegisters;
+  canonicalized: boolean;
+  regBytesLen: number;
+} {
   const registers: NonMandatoryRegisters = {};
   const count = reader.readByte();
   if (count > REGISTER_KEYS.length) {
     throw new Error(`Box register count ${count} exceeds maximum ${REGISTER_KEYS.length}.`);
   }
 
+  let canonicalized = false;
+  let regBytesLen = 0;
+
   for (let i = 0; i < count; i++) {
-    // const key = reader.readByte();
-    const value = SConstant.from(reader).toHex();
-    registers[REGISTER_KEYS[i]] = value;
+    const value = readEvaluatedValue(reader);
+    if (value.canonicalized) canonicalized = true;
+    regBytesLen += value.hex.length / 2;
+    registers[REGISTER_KEYS[i]] = value.hex;
   }
 
-  return registers;
+  return { registers, canonicalized, regBytesLen };
 }

@@ -126,7 +126,7 @@ export class SigmaByteReader {
   }
 
   readI16(): number {
-    return zigZag32.decode(readBigVLQ(this));
+    return (zigZag32.decode(readBigVLQ(this)) << 16) >> 16;
   }
 
   readI32(): number {

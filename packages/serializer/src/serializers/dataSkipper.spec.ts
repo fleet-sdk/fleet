@@ -34,6 +34,27 @@ describe("skipConstant", () => {
     expect(skip(`${bytes}deadbeef`)).toBe(bytes.length / 2);
   });
 
+  it("skips a box constant with expression-framed and SString registers inside an unsized ErgoTree", () => {
+    const txId = "1d823ee9ea823cc80232a19181efad41d66849c33ed5d0d6c5750b8d60f1d664";
+    const boxWithGroupGen = `63c0843d0008d301000182${txId}00`;
+    expect(skip(`${boxWithGroupGen}deadbeef`)).toBe(boxWithGroupGen.length / 2);
+
+    const unsizedTree = `1001${boxWithGroupGen}08d3`;
+    const reader = new SigmaByteReader(`${unsizedTree}deadbeef`);
+    expect(hex.encode(readErgoTree(reader))).toBe(unsizedTree);
+
+    // SString register inside a box constant in an unsized ErgoTree is accepted by the JVM
+    const boxWithStringReg = `63c0843d0008d30100016603616263${txId}00`;
+    const unsizedTreeString = `1001${boxWithStringReg}08d3`;
+    expect(hex.encode(readErgoTree(new SigmaByteReader(`${unsizedTreeString}deadbeef`)))).toBe(
+      unsizedTreeString
+    );
+
+    // Rule 1019 still applies to constant registers inside a box constant
+    const boxWithUbiReg = `63c0843d0008d3010001090101${txId}00`;
+    expect(() => skip(boxWithUbiReg)).toThrow(/V6 type 'SUnsignedBigInt' is not allowed/);
+  });
+
   test.each([
     ["String", "6603e282ac"],
     ["malformed String", "6603eda080"],
@@ -69,5 +90,14 @@ describe("Strings in unsized trees", () => {
   ])("finds the end of a tree with an %s String", (_, tree) => {
     const reader = new SigmaByteReader(`${tree}deadbeef`);
     expect(hex.encode(readErgoTree(reader))).toBe(tree);
+  });
+});
+
+describe("skipConstant, register types of a box constant", () => {
+  it("rejects a register type the JVM cannot write back", () => {
+    const txId = "1d823ee9ea823cc80232a19181efad41d66849c33ed5d0d6c5750b8d60f1d664";
+    expect(() => skip(`63c0843d0008d301000160010402${txId}00`)).toThrow(
+      /tuple type with less than 2 items/
+    );
   });
 });

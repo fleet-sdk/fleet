@@ -8,6 +8,8 @@ import {
   skipSigmaBoolean
 } from "./dataSerializer";
 import { readErgoTree } from "./ergoTreeSerializer";
+import { assertRegisterType, readEvaluatedValue } from "./evaluatedValue";
+import { LAST_CONSTANT_CODE } from "./opCodes";
 import { typeSerializer } from "./typeSerializer";
 
 const AVL_TREE_DIGEST_LENGTH = 33;
@@ -124,10 +126,25 @@ function skipBox(reader: SigmaByteReader): void {
   if (registers > MAX_REGISTERS) {
     throw new Error(`Box register count ${registers} exceeds maximum ${MAX_REGISTERS}.`);
   }
-  for (let i = 0; i < registers; i++) skipConstant(reader);
+  for (let i = 0; i < registers; i++) skipRegister(reader);
 
   reader.skip(HASH_LENGTH); // transaction id
   reader.readUInt(); // index
+}
+
+/**
+ * Advances past one register of a box constant. Constants are skipped rather than built, as
+ * `dataSerializer` cannot build all the types the JVM accepts there (`SString`).
+ */
+function skipRegister(reader: SigmaByteReader): void {
+  if (reader.bytes[reader.cursor] > LAST_CONSTANT_CODE) {
+    readEvaluatedValue(reader);
+    return;
+  }
+
+  const type = typeSerializer.deserialize(reader);
+  assertRegisterType(type);
+  skipData(type, reader);
 }
 
 /** Same limits as `readBigVLQ`: at most 10 bytes, for a value of up to 64 bits. */

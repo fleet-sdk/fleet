@@ -1,5 +1,5 @@
 import type { SType } from "./base";
-import type { SCollType, STupleType } from "./generics";
+import type { SCollType, SFuncType, SOptionType, STupleType } from "./generics";
 import {
   SAnyType,
   SAvlTreeType,
@@ -125,11 +125,25 @@ export function isTuple(type: SType): type is STupleType {
 export function isSameType(a: SType, b: SType): boolean {
   if (a.code !== b.code) return false;
   if (isColl(a) && isColl(b)) return isSameType(a.elementsType, b.elementsType);
+  if (a.code === descriptors.option.code) {
+    return isSameType((a as SOptionType).elementsType, (b as SOptionType).elementsType);
+  }
   if (isTuple(a) && isTuple(b)) {
     const items = b.elementsType;
     return (
       a.elementsType.length === items.length &&
       a.elementsType.every((item, i) => isSameType(item, items[i]))
+    );
+  }
+  if (a.code === descriptors.func.code) {
+    const fa = a as SFuncType;
+    const fb = b as SFuncType;
+    return (
+      fa.domain.length === fb.domain.length &&
+      fa.domain.every((d, i) => isSameType(d, fb.domain[i])) &&
+      isSameType(fa.range, fb.range) &&
+      fa.tpeParams.length === fb.tpeParams.length &&
+      fa.tpeParams.every((p, i) => p.name === fb.tpeParams[i].name)
     );
   }
 

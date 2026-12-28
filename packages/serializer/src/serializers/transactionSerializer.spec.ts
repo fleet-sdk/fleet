@@ -277,4 +277,17 @@ describe("Transaction serializer", () => {
     });
     expect(serializeTransaction(tx).encode(hex)).toBe(bytes);
   });
+
+  it("should deserialize a transaction with more than 128 outputs", () => {
+    // Output index 128 is the first that takes two VLQ bytes in the box id preimage; ids from the JVM
+    const bytes = `0100a19de1b5fa998df5a48630a611180690abad5270c33f23a79baba2f8840d71000000008101${"c0843d0008d3010000".repeat(129)}`;
+    const tx = deserializeTransaction(bytes);
+
+    expect(tx.id).toBe("5441db257a12bee1e746b67b7bf4862acd2fa02ef10bdf9608501d78aab42d0e");
+    expect(tx.outputs).toHaveLength(129);
+    expect(tx.outputs[128].boxId).toBe(
+      "afe031f4c4e09205ee41c6b4a74379df78702bd57af7d0738f7179907d0f3eeb"
+    );
+    expect(serializeTransaction(tx).encode(hex)).toBe(bytes);
+  });
 });
