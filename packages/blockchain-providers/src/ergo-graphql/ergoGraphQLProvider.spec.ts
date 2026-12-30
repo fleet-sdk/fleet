@@ -453,6 +453,11 @@ describe("ergo-graphql provider", () => {
         take: 50
       });
 
+      // the server ignores variables that the query doesn't use
+      for (const variable in callBody.variables) {
+        expect(callBody.query).to.contain(`: $${variable}`);
+      }
+
       await _client.getConfirmedTransactions({
         where: {
           transactionId: "txId",
