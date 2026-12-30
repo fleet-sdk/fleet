@@ -69,7 +69,7 @@ function describeShortfall(error: InsufficientInputs): string {
 
 Browser wallets reject `sign_tx()` when the user declines, and `submit_tx()` when the node refuses the transaction. Their error shapes vary between wallets, so treat any rejection from `sign_tx()` as "not signed" and show a neutral message.
 
-`ErgoGraphQLProvider.submitTransaction()` and `checkTransaction()` don't throw for rejected transactions; they resolve with `{ success: false, message }`. Network failures and GraphQL errors from other methods throw `BlockchainProviderError` or a fetch error. Retry those, not rejected transactions.
+`submitTransaction()` and `checkTransaction()` of the [blockchain providers](/api/blockchain-providers) don't throw for rejected transactions; they resolve with `{ success: false, message }`. Network failures and errors of the server from other methods throw `BlockchainProviderError` or a fetch error. Retry those, not rejected transactions.
 
 ## Double Spends
 

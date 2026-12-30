@@ -37,7 +37,8 @@
   },
   "dependencies": {
     "@fleet-sdk/common": "workspace:^",
-    "@fleet-sdk/core": "workspace:^"
+    "@fleet-sdk/core": "workspace:^",
+    "@fleet-sdk/crypto": "workspace:^"
   },
   "files": [
     "src",

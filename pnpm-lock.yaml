@@ -254,6 +254,9 @@ importers:
       '@fleet-sdk/core':
         specifier: workspace:^
         version: link:../core
+      '@fleet-sdk/crypto':
+        specifier: workspace:^
+        version: link:../crypto
     devDependencies:
       '@ergo-graphql/types':
         specifier: ^0.5.1
