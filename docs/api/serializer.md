@@ -54,27 +54,29 @@ constant?.data; // 1500000000n, typed as unknown
 
 ### decodeAs()
 
-Decodes a serialized constant of a known type, returning `undefined` for any other type and for missing, malformed, or truncated input.
+Decodes the data of a serialized constant of a known type, returning `undefined` for any other type and for missing, malformed, or truncated input.
 
 ```ts
 function decodeAs<C extends SConstant>(
   value: ByteInput | undefined,
   type: SConstructor<never, SType, C>
-): C | undefined
+): C["data"] | undefined
 ```
 
 - **type**: the expected type, as a [type constructor](#type-constructors) such as `SLong`, `SColl(SLong)`, or `SPair(SInt, SColl(SByte))`. `SUnit`, `SBox`, `SAvlTree`, and `STuple` aren't accepted, because they always return a constant.
 
-The whole type must match, including nested types, and values are never converted: an `Int` doesn't match `SLong`. Only the type is checked, not the contents, such as the length of a collection. TypeScript infers `data` from `type`.
+The whole type must match, including nested types, and values are never converted: an `Int` doesn't match `SLong`. Only the type is checked, not the contents, such as the length of a collection. TypeScript infers the data type from `type`.
+
+Compare the result with `undefined` to check for failures, since `0`, `0n`, and `false` are valid data. To get the full constant, use [`decode()`](#decode).
 
 **Example**
 
 ```ts
 import { SByte, SColl, SInt, SLong, decodeAs } from "@fleet-sdk/serializer";
 
-decodeAs("0580bcc1960b", SLong)?.data; // 1500000000n
+decodeAs("0580bcc1960b", SLong); // 1500000000n
 decodeAs("0580bcc1960b", SInt); // undefined
-decodeAs("0e04deadbeef", SColl(SByte))?.data; // Uint8Array [222, 173, 190, 239]
+decodeAs("0e04deadbeef", SColl(SByte)); // Uint8Array [222, 173, 190, 239]
 ```
 
 ### stypeof()
@@ -185,7 +187,7 @@ SColl(SPair(SInt, SLong), [[1, 2n]]).type.toString(); // "SColl[(SInt, SLong)]"
 
 | Type | Definition |
 | --- | --- |
-| `SConstructor<T, S, C>` | `(arg?: T) => S`. A type constructor, such as `SInt` or `SColl(SByte)`, accepted by `SColl`, `SPair`, and `decodeAs()`. `C` is the constant that `decodeAs()` returns for it, `SConstant` by default. |
+| `SConstructor<T, S, C>` | `(arg?: T) => S`. A type constructor, such as `SInt` or `SColl(SByte)`, accepted by `SColl`, `SPair`, and `decodeAs()`. `C` is the constant a value of this type decodes to, `SConstant` by default; `decodeAs()` returns its `data`. |
 | `BigIntInput` | `string \| bigint`. Accepted by `SLong` and `SBigInt`. |
 | `AvlTreeData` | `AvlTreeFlags & { digest: string; keyLength: number; valueLengthOpt?: number }`. Accepted by `SAvlTree`. |
 | `AvlTreeFlags` | `{ insertAllowed: boolean; updateAllowed: boolean; removeAllowed: boolean }` |

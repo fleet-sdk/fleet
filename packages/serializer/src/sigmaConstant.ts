@@ -182,29 +182,32 @@ export function decode<D = unknown, T extends SType = SType>(
 }
 
 /**
- * Decodes a byte input into a Sigma constant, only if it is of the expected type.
+ * Decodes a byte input into the data of a Sigma constant, only if it is of the expected type.
  *
  * The whole type must match, including nested ones, and no conversion is made. Only the type
  * is checked, not the contents, such as the length of a collection.
  *
+ * Compare the result with `undefined` to check for failures, since `0`, `0n`, and `false` are
+ * valid data. Use {@link decode} to get the full constant.
+ *
  * @example
- * decodeAs(box.additionalRegisters.R4, SLong)?.data; // bigint | undefined
- * decodeAs(box.additionalRegisters.R5, SColl(SByte))?.data; // Uint8Array | undefined
+ * decodeAs(box.additionalRegisters.R4, SLong); // bigint | undefined
+ * decodeAs(box.additionalRegisters.R5, SColl(SByte)); // Uint8Array | undefined
  *
  * @param value - The value to decode.
  * @param type - The constructor of the expected type, such as `SLong` or `SColl(SLong)`.
- * @returns The decoded constant or `undefined` if the value is `undefined`, malformed,
+ * @returns The decoded data or `undefined` if the value is `undefined`, malformed,
  * truncated, or of another type.
  */
 export function decodeAs<C extends SConstant>(
   value: ByteInput | undefined,
   type: SConstructor<never, SType, C>
-): C | undefined {
+): C["data"] | undefined {
   if (value === undefined) return;
 
   try {
     const constant = SConstant.from(value);
-    return isSameType(constant.type, type()) ? (constant as C) : undefined;
+    return isSameType(constant.type, type()) ? constant.data : undefined;
   } catch {
     return;
   }

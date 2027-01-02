@@ -536,12 +536,9 @@ describe("Typed decoding", () => {
   ];
 
   test.each(vectors)("Should match only $name", ({ type, name, constant, data }) => {
-    const decoded = decodeAs(constant.toHex(), type);
-    expect(decoded).to.be.instanceOf(SConstant);
-    expect(decoded?.data).to.be.deep.equal(data);
-    expect(decoded?.type.toString()).to.be.equal(name);
-    expect(decoded?.toHex()).to.be.equal(constant.toHex());
-    expect(decodeAs(constant.bytes, type)?.data).to.be.deep.equal(data);
+    expect(constant.type.toString()).to.be.equal(name);
+    expect(decodeAs(constant.toHex(), type)).to.be.deep.equal(data);
+    expect(decodeAs(constant.bytes, type)).to.be.deep.equal(data);
 
     for (const other of vectors) {
       if (other.name === name) continue;
@@ -551,7 +548,13 @@ describe("Typed decoding", () => {
 
   it("Should decode sigma propositions other than ProveDlog to their raw bytes", () => {
     const sigma = `9602cd${pk}cd${pk}`; // two public keys joined with `&&`
-    expect(decodeAs(`08${sigma}`, SSigmaProp)?.data).to.be.deep.equal(hex.decode(sigma));
+    expect(decodeAs(`08${sigma}`, SSigmaProp)).to.be.deep.equal(hex.decode(sigma));
+  });
+
+  it("Should not confuse falsy data with a failure", () => {
+    expect(decodeAs(SInt(0).toHex(), SInt)).to.be.equal(0);
+    expect(decodeAs(SLong(0n).toHex(), SLong)).to.be.equal(0n);
+    expect(decodeAs(SBool(false).toHex(), SBool)).to.be.equal(false);
   });
 
   it("Should return undefined for nested type mismatches", () => {
@@ -564,7 +567,7 @@ describe("Typed decoding", () => {
 
   it("Should match empty collections by element type", () => {
     const empty = SColl(SLong, []).toHex();
-    expect(decodeAs(empty, SColl(SLong))?.data).to.be.deep.equal([]);
+    expect(decodeAs(empty, SColl(SLong))).to.be.deep.equal([]);
     expect(decodeAs(empty, SColl(SInt))).to.be.undefined;
   });
 

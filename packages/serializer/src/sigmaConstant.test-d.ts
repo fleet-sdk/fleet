@@ -1,14 +1,12 @@
 import { describe, expectTypeOf, it } from "vitest";
 import { type SConstant, decode, decodeAs } from "./sigmaConstant";
 import {
-  type SBigIntType,
   SBigInt,
   SBool,
   SBox,
   SByte,
   type SByteType,
   SColl,
-  type SCollType,
   type SConstructor,
   SGroupElement,
   SInt,
@@ -18,7 +16,6 @@ import {
   SPair,
   SShort,
   SSigmaProp,
-  type STupleType,
   type SType
 } from "./types";
 
@@ -26,56 +23,38 @@ const value = "" as string | undefined;
 
 describe("decodeAs() types", () => {
   it("Should infer the decoded data from the expected type", () => {
-    expectTypeOf(decodeAs(value, SByte)?.data).toEqualTypeOf<number | undefined>();
-    expectTypeOf(decodeAs(value, SShort)?.data).toEqualTypeOf<number | undefined>();
-    expectTypeOf(decodeAs(value, SInt)?.data).toEqualTypeOf<number | undefined>();
-    expectTypeOf(decodeAs(value, SLong)?.data).toEqualTypeOf<bigint | undefined>();
-    expectTypeOf(decodeAs(value, SBigInt)?.data).toEqualTypeOf<bigint | undefined>();
-    expectTypeOf(decodeAs(value, SBool)?.data).toEqualTypeOf<boolean | undefined>();
-    expectTypeOf(decodeAs(value, SGroupElement)?.data).toEqualTypeOf<Uint8Array | undefined>();
-    expectTypeOf(decodeAs(value, SSigmaProp)?.data).toEqualTypeOf<Uint8Array | undefined>();
+    expectTypeOf(decodeAs(value, SByte)).toEqualTypeOf<number | undefined>();
+    expectTypeOf(decodeAs(value, SShort)).toEqualTypeOf<number | undefined>();
+    expectTypeOf(decodeAs(value, SInt)).toEqualTypeOf<number | undefined>();
+    expectTypeOf(decodeAs(value, SLong)).toEqualTypeOf<bigint | undefined>();
+    expectTypeOf(decodeAs(value, SBigInt)).toEqualTypeOf<bigint | undefined>();
+    expectTypeOf(decodeAs(value, SBool)).toEqualTypeOf<boolean | undefined>();
+    expectTypeOf(decodeAs(value, SGroupElement)).toEqualTypeOf<Uint8Array | undefined>();
+    expectTypeOf(decodeAs(value, SSigmaProp)).toEqualTypeOf<Uint8Array | undefined>();
   });
 
   it("Should infer the decoded data from nested types", () => {
-    expectTypeOf(decodeAs(value, SColl(SLong))?.data).toEqualTypeOf<bigint[] | undefined>();
-    expectTypeOf(decodeAs(value, SColl(SBool))?.data).toEqualTypeOf<boolean[] | undefined>();
-    expectTypeOf(decodeAs(value, SColl(SByte))?.data).toEqualTypeOf<Uint8Array | undefined>();
-    expectTypeOf(decodeAs(value, SColl(SSigmaProp))?.data).toEqualTypeOf<
-      Uint8Array[] | undefined
-    >();
-    expectTypeOf(decodeAs(value, SColl(SColl(SByte)))?.data).toEqualTypeOf<
-      Uint8Array[] | undefined
-    >();
-    expectTypeOf(decodeAs(value, SColl(SColl(SColl(SByte))))?.data).toEqualTypeOf<
+    expectTypeOf(decodeAs(value, SColl(SLong))).toEqualTypeOf<bigint[] | undefined>();
+    expectTypeOf(decodeAs(value, SColl(SBool))).toEqualTypeOf<boolean[] | undefined>();
+    expectTypeOf(decodeAs(value, SColl(SByte))).toEqualTypeOf<Uint8Array | undefined>();
+    expectTypeOf(decodeAs(value, SColl(SSigmaProp))).toEqualTypeOf<Uint8Array[] | undefined>();
+    expectTypeOf(decodeAs(value, SColl(SColl(SByte)))).toEqualTypeOf<Uint8Array[] | undefined>();
+    expectTypeOf(decodeAs(value, SColl(SColl(SColl(SByte))))).toEqualTypeOf<
       Uint8Array[][] | undefined
     >();
-    expectTypeOf(decodeAs(value, SPair(SInt, SLong))?.data).toEqualTypeOf<
-      [number, bigint] | undefined
-    >();
-    expectTypeOf(decodeAs(value, SPair(SInt, SColl(SByte)))?.data).toEqualTypeOf<
+    expectTypeOf(decodeAs(value, SPair(SInt, SLong))).toEqualTypeOf<[number, bigint] | undefined>();
+    expectTypeOf(decodeAs(value, SPair(SInt, SColl(SByte)))).toEqualTypeOf<
       [number, Uint8Array] | undefined
     >();
-    expectTypeOf(decodeAs(value, SColl(SPair(SColl(SByte), SLong)))?.data).toEqualTypeOf<
+    expectTypeOf(decodeAs(value, SColl(SPair(SColl(SByte), SLong)))).toEqualTypeOf<
       [Uint8Array, bigint][] | undefined
-    >();
-  });
-
-  it("Should infer the constant type", () => {
-    expectTypeOf(decodeAs(value, SBigInt)).toEqualTypeOf<
-      SConstant<bigint, SBigIntType> | undefined
-    >();
-    expectTypeOf(decodeAs(value, SColl(SByte))).toEqualTypeOf<
-      SConstant<Uint8Array, SCollType<SByteType>> | undefined
-    >();
-    expectTypeOf(decodeAs(value, SPair(SInt, SLong))).toEqualTypeOf<
-      SConstant<[number, bigint], STupleType<[SIntType, SLongType]>> | undefined
     >();
   });
 
   it("Should not guess the data when the constructor doesn't carry it", () => {
     const byte: SConstructor<number, SByteType> = SByte;
-    expectTypeOf(decodeAs(value, byte)?.data).toEqualTypeOf<unknown>();
-    expectTypeOf(decodeAs(value, SColl(byte))?.data).toEqualTypeOf<unknown>();
+    expectTypeOf(decodeAs(value, byte)).toEqualTypeOf<unknown>();
+    expectTypeOf(decodeAs(value, SColl(byte))).toEqualTypeOf<unknown>();
   });
 
   it("Should only accept type constructors", () => {

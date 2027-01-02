@@ -27,7 +27,7 @@ declare const decoded: unique symbol;
  *
  * @template T - The input accepted by the constructor.
  * @template S - The type returned by the constructor. For collections, it's the element type.
- * @template C - The constant that decoding a value of this type returns.
+ * @template C - The constant that a value of this type decodes to.
  */
 export type SConstructor<
   T = unknown,
