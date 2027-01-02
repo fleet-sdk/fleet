@@ -1,11 +1,11 @@
 ---
-description: "Query boxes, transactions, and headers, and submit signed transactions, with `ErgoGraphQLProvider`."
+description: "Query boxes, transactions, and headers, and submit signed transactions, with `ErgoGraphQLProvider` or `ErgoNodeProvider`."
 typecheck: cumulative
 ---
 
 # Reading the Blockchain
 
-Outside a browser wallet, your code needs another way to find boxes, read transactions, check the current height, and submit signed transactions. `@fleet-sdk/blockchain-providers` does this through [ergo-graphql](https://github.com/nautls/ergo-graphql), an indexer with a GraphQL API.
+Outside a browser wallet, your code needs another way to find boxes, read transactions, check the current height, and submit signed transactions. `@fleet-sdk/blockchain-providers` does this through [ergo-graphql](https://github.com/nautls/ergo-graphql), an indexer with a GraphQL API, or directly through an [Ergo node](https://github.com/ergoplatform/ergo).
 
 **Assumed knowledge:** [Building Transactions](/transaction-building) and `async` iteration.
 
@@ -52,6 +52,38 @@ const resilientProvider = new ErgoGraphQLProvider({
 
 Failed requests with retryable HTTP statuses (such as 429 or 503) are retried with exponentially growing delays. If you have more than one server, list the others in `retry.fallbacks` and retries rotate through them.
 
+## Connecting to a Node
+
+`ErgoNodeProvider` reads from the REST API of a node, with no other server in between. It has the same query methods and results, so the examples below work with both providers:
+
+```ts
+import { ErgoNodeProvider } from "@fleet-sdk/blockchain-providers";
+
+const nodeProvider = new ErgoNodeProvider("http://127.0.0.1:9053");
+```
+
+The node must be version 6.0.1 or later and maintain the extra index, which is off by default. Turn it on in the node's configuration file:
+
+```ini
+ergo.node.extraIndex = true
+```
+
+The node then indexes the whole chain, and results are incomplete until it's done. Check `/blockchain/indexedHeight` on the node: `indexedHeight` must be equal to `fullHeight`.
+
+Keep the default `ergo.node.stateType = "utxo"`. A node in `digest` mode doesn't receive the mempool of the network, so it can't tell which boxes unconfirmed transactions are spending, and it accepts transactions without checking their inputs and proofs.
+
+Set `network` if the node isn't on mainnet. Retries work as above, with `fallbacks` listing the URLs of other nodes:
+
+```ts
+import { Network } from "@fleet-sdk/core";
+
+const testnetProvider = new ErgoNodeProvider({
+  url: "http://127.0.0.1:9052",
+  network: Network.Testnet,
+  retry: { attempts: 3, delay: 500, fallbacks: ["https://node.example.com"] }
+});
+```
+
 ## Finding Unspent Boxes
 
 `getBoxes()` returns unspent boxes matching a `where` clause, sorted by creation height:
@@ -62,7 +94,7 @@ const boxes = await provider.getBoxes({
 });
 ```
 
-You can filter by `address`, `ergoTree`, `boxId`, `tokenId`, or `templateHash` (all boxes of one contract type), and at least one is required. The GraphQL provider also accepts `addresses` and `ergoTrees` arrays, and combines several filters with AND:
+You can filter by `address`, `ergoTree`, `boxId`, `tokenId`, or `templateHash` (all boxes of one contract type), and at least one is required. Both providers also accept `addresses` and `ergoTrees` arrays, and combine several filters with AND:
 
 ```ts
 const SIGUSD = "03faf2cb329f2e90d6d23b58d91bbb6c046aa143261cc21f52fbe2824bfcbf04";
@@ -75,6 +107,18 @@ const sigUsdBoxes = await provider.getBoxes({
 Each box has a `confirmed` flag. By default the provider includes boxes that are still in the mempool and leaves out confirmed boxes that a mempool transaction is already spending, so you see the state your next transaction will be built on. Set `from: "blockchain"` to read only confirmed state, or `from: "mempool"` for only unconfirmed boxes.
 
 Boxes come back with `bigint` amounts and can be passed straight to `TransactionBuilder.from()`.
+
+Template hashes depend on the provider: ergo-graphql uses SHA-256, and the node uses Blake2b-256.
+
+```ts
+import { ErgoTree } from "@fleet-sdk/core";
+import { blake2b256, hex, sha256 } from "@fleet-sdk/crypto";
+
+const { template } = new ErgoTree(boxes[0].ergoTree);
+
+const graphQLTemplateHash = hex.encode(sha256(template));
+const nodeTemplateHash = hex.encode(blake2b256(template));
+```
 
 ### Streaming Large Results
 

@@ -24,7 +24,7 @@ For a narrative introduction, start with the [Guide](/guide/introduction).
 | [**`@fleet-sdk/wallet`**](/api/wallet) | Mnemonics, `ErgoHDKey`, `Prover`, and word lists |
 | [**`@fleet-sdk/compiler`**](/api/compiler) | `compile()` |
 | [**`@fleet-sdk/mock-chain`**](/api/mock-chain) | `MockChain`, parties, execution, and mocking helpers |
-| [**`@fleet-sdk/blockchain-providers`**](/api/blockchain-providers) | `ErgoGraphQLProvider`, the provider interface, and networking helpers |
+| [**`@fleet-sdk/blockchain-providers`**](/api/blockchain-providers) | `ErgoGraphQLProvider`, `ErgoNodeProvider`, the provider interface, and networking helpers |
 | [**`@fleet-sdk/babel-fees-plugin`**](/api/babel-fees-plugin) | `BabelSwapPlugin` and Babel contract utilities |
 | [**`@fleet-sdk/ageusd-plugin`**](/api/ageusd-plugin) | `AgeUSDBank`, `SigmaUSDBank`, and `AgeUSDExchangePlugin` |
 

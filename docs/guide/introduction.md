@@ -35,7 +35,7 @@ You don't need to know ErgoScript to use the transaction builder, but you do nee
 ## What Fleet Is Not
 
 - **Not a wallet.** Fleet can derive keys and sign, but it doesn't store secrets, show confirmation screens, or manage user accounts. In a browser dApp, the user's wallet signs.
-- **Not a node or an indexer.** Fleet reads blockchain data through a [provider](/guide/blockchain-providers) such as an ergo-graphql server, or through the connected wallet.
+- **Not a node or an indexer.** Fleet reads blockchain data through a [provider](/guide/blockchain-providers), backed by a node or an ergo-graphql server, or through the connected wallet.
 - **Not a contract language.** Contracts are written in [ErgoScript](/ergo/contracts). Fleet can compile ErgoScript and test it, but the contract logic lives on-chain.
 
 ## How the Packages Fit Together

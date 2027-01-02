@@ -81,7 +81,7 @@ An operation isn't supported, for example `ErgoGraphQLProvider.reduceTransaction
 
 ### BlockchainProviderError
 
-A blockchain provider returned an error, such as a GraphQL error response. Extends `FleetError`; `cause` holds the original errors.
+A blockchain provider returned an error, such as a GraphQL error response or an error of the node. Extends `FleetError`; `cause` holds the original errors.
 
 ## Collection
 
