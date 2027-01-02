@@ -122,7 +122,7 @@ Replace `undecimalize()` first. It strips characters it doesn't understand inste
 
 ### Decoding with `parse()` and `SParse()`
 
-`parse()` from `@fleet-sdk/serializer` and `SParse()` from `@fleet-sdk/core` return only the data and throw (or silently return `undefined` in `"safe"` mode) on invalid input. `decodeAs()` checks the type and returns the full constant, or `undefined`. If you don't know the type in advance, use `decode()`:
+`parse()` from `@fleet-sdk/serializer` and `SParse()` from `@fleet-sdk/core` return only the data and throw (or silently return `undefined` in `"safe"` mode) on invalid input. `decodeAs()` also returns the data, but checks the type first and returns `undefined` if it doesn't match or the input is invalid. If you don't know the type in advance, use `decode()`, which returns the full constant:
 
 <!-- no-typecheck -->
 ```ts
@@ -130,7 +130,7 @@ import { parse } from "@fleet-sdk/serializer"; // [!code --]
 import { SLong, decodeAs } from "@fleet-sdk/serializer"; // [!code ++]
 
 const price = parse<bigint>(register); // [!code --]
-const price = decodeAs(register, SLong)?.data; // [!code ++]
+const price = decodeAs(register, SLong); // [!code ++]
 ```
 
 Since serializer 0.7.0, `decode()` returns an `SConstant` rather than the data itself. If you upgraded from an earlier version, add `.data`.

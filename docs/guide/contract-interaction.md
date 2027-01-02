@@ -31,8 +31,8 @@ import { ErgoAddress, OutputBuilder, TransactionBuilder } from "@fleet-sdk/core"
 import { SByte, SColl, SLong, decodeAs } from "@fleet-sdk/serializer";
 
 const [fundraiser, ...walletBoxes] = inputs;
-const goal = decodeAs(fundraiser.additionalRegisters.R4, SLong)?.data;
-const beneficiary = decodeAs(fundraiser.additionalRegisters.R5, SColl(SByte))?.data;
+const goal = decodeAs(fundraiser.additionalRegisters.R4, SLong);
+const beneficiary = decodeAs(fundraiser.additionalRegisters.R5, SColl(SByte));
 if (goal === undefined || !beneficiary) throw new Error("Not a fundraiser box");
 
 const transaction = new TransactionBuilder(height)

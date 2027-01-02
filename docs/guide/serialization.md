@@ -45,12 +45,12 @@ value?.type.toString(); // "SInt"
 value?.data; // 42
 ```
 
-When you know which type to expect, use `decodeAs()`. It also returns `undefined` if the type doesn't match, and TypeScript infers the type of `data`:
+When you know which type to expect, use `decodeAs()`. It returns the data directly, typed to match, or `undefined` if the input is invalid or holds another type:
 
 ```ts
 import { decodeAs } from "@fleet-sdk/serializer";
 
-decodeAs("0454", SInt)?.data; // 42
+decodeAs("0454", SInt); // 42
 decodeAs("0454", SLong); // undefined
 ```
 

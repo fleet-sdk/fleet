@@ -67,12 +67,12 @@ export async function readGuestbook(): Promise<GuestbookEntry[]> {
     const signedAt = decodeAs(box.additionalRegisters.R6, SLong);
 
     // Anyone can send a box to this address: skip boxes that don't match the format.
-    if (!message || !authorKey || !signedAt) continue;
+    if (!message || !authorKey || signedAt === undefined) continue;
 
     entries.push({
-      message: utf8.encode(message.data),
-      author: ErgoAddress.fromPublicKey(authorKey.data, Network.Mainnet).encode(),
-      signedAt: new Date(Number(signedAt.data))
+      message: utf8.encode(message),
+      author: ErgoAddress.fromPublicKey(authorKey, Network.Mainnet).encode(),
+      signedAt: new Date(Number(signedAt))
     });
   }
   return entries;

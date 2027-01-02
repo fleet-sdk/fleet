@@ -120,7 +120,7 @@ When `SColl` and `SPair` receive constructors instead of values (`SColl(SByte)`,
 
 ## Reading a Register Value
 
-To read a register from a box, pass its hex string and the type you expect to `decodeAs()`. It returns an `SConstant` with the value's `type` and `data`, or `undefined` if the register is empty, isn't a valid constant, or holds another type:
+To read a register from a box, pass its hex string and the type you expect to `decodeAs()`. It returns the value, or `undefined` if the register is empty, isn't a valid constant, or holds another type:
 
 ```ts
 import { decodeAs } from "@fleet-sdk/serializer";
@@ -128,10 +128,12 @@ import { decodeAs } from "@fleet-sdk/serializer";
 const [box] = inputs;
 const price = decodeAs(box.additionalRegisters.R5, SLong);
 
-if (price) {
-  console.log(`Price: ${price.data} nanoERG`); // data is a bigint
+if (price !== undefined) {
+  console.log(`Price: ${price} nanoERG`); // price is a bigint
 }
 ```
+
+Compare with `undefined` instead of writing `if (price)`, which would also skip the valid values `0`, `0n`, and `false`.
 
 Describe nested types the same way you do when writing them. This reads the price list from [Combining Values](#combining-values):
 
@@ -139,14 +141,14 @@ Describe nested types the same way you do when writing them. This reads the pric
 const [box] = inputs;
 const prices = decodeAs(box.additionalRegisters.R4, SColl(SPair(SColl(SByte), SLong)));
 
-for (const [name, amount] of prices?.data ?? []) {
+for (const [name, amount] of prices ?? []) {
   console.log(`${utf8.encode(name)}: ${amount} nanoERG`);
 }
 ```
 
 Decoded values use these JavaScript types:
 
-| ErgoScript type | `data` in JavaScript |
+| ErgoScript type | JavaScript type |
 | --- | --- |
 | `Boolean` | `boolean` |
 | `Byte`, `Short`, `Int` | `number` |
@@ -163,8 +165,8 @@ Decoded text needs the reverse conversion:
 
 <!-- no-typecheck -->
 ```ts
-const memoConstant = decodeAs(box.additionalRegisters.R4, SColl(SByte));
-const memoText = memoConstant ? utf8.encode(memoConstant.data) : undefined;
+const memo = decodeAs(box.additionalRegisters.R4, SColl(SByte));
+const memoText = memo ? utf8.encode(memo) : undefined;
 ```
 
 ## Caveats
