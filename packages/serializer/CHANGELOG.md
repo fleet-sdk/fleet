@@ -1,5 +1,11 @@
 # @fleet-sdk/serializer
 
+## 0.13.0-beta.4
+
+### Minor Changes
+
+- f395089: Find the end of unsized ErgoTrees faster, by skipping constants instead of building their values. Trees with `String` constants are now supported
+
 ## 0.13.0-beta.3
 
 ### Minor Changes
