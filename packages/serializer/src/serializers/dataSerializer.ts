@@ -47,10 +47,16 @@ function isSigmaBooleanOp(op: number): boolean {
   }
 }
 
+const MAX_SIGMA_BOOLEAN_DEPTH = 110;
+
 /**
  * Advances the reader past a SigmaBoolean whose opcode was already read.
  */
-export function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
+export function skipSigmaBoolean(reader: SigmaByteReader, op: number, depth = 0): void {
+  if (depth >= MAX_SIGMA_BOOLEAN_DEPTH) {
+    throw new Error("Parsing error: max depth exceeded.");
+  }
+
   switch (op) {
     case PROVE_DLOG_OP:
       reader.skip(GROUP_ELEMENT_LENGTH);
@@ -63,7 +69,7 @@ export function skipSigmaBoolean(reader: SigmaByteReader, op: number): void {
     case CTHRESHOLD_OP: {
       if (op === CTHRESHOLD_OP) reader.readUInt(); // k
       const count = reader.readUInt();
-      for (let i = 0; i < count; i++) skipSigmaBoolean(reader, reader.readByte());
+      for (let i = 0; i < count; i++) skipSigmaBoolean(reader, reader.readByte(), depth + 1);
       break;
     }
     case TRIVIAL_PROP_FALSE_OP:
@@ -117,7 +123,9 @@ function stypeResolvable(type: SType, cache: WeakSet<SType>): boolean {
 function deserializeWithCache(
   type: SType,
   reader: SigmaByteReader,
-  cache: WeakSet<SType>
+  cache: WeakSet<SType>,
+  depth = 0,
+  onBox?: (reader: SigmaByteReader, boxDepth: number) => Box<bigint>
 ): unknown {
   switch (type.code) {
     case descriptors.bool.code:
@@ -138,7 +146,14 @@ function deserializeWithCache(
       const start = reader.cursor;
       const op = reader.readByte();
       if (op === PROVE_DLOG_OP) {
-        return reader.readBytes(GROUP_ELEMENT_LENGTH);
+        const point = reader.readBytes(GROUP_ELEMENT_LENGTH);
+        if (!isGroupElement(point)) {
+          throw new Error(
+            `Parsing error: invalid group element prefix 0x${point[0].toString(16)}.`
+          );
+        }
+
+        return point;
       }
 
       skipSigmaBoolean(reader, op);
@@ -162,7 +177,7 @@ function deserializeWithCache(
 
           const elements = new Array(length);
           for (let i = 0; i < length; i++) {
-            elements[i] = deserializeWithCache(embeddedType, reader, cache);
+            elements[i] = deserializeWithCache(embeddedType, reader, cache, depth + 1, onBox);
           }
 
           return elements;
@@ -170,12 +185,14 @@ function deserializeWithCache(
       }
     }
     case descriptors.tuple.code: {
-      return (type as STupleType).elementsType.map((t) => deserializeWithCache(t, reader, cache));
+      return (type as STupleType).elementsType.map((t) =>
+        deserializeWithCache(t, reader, cache, depth + 1, onBox)
+      );
     }
     case descriptors.unit.code:
       return undefined;
     case descriptors.box.code:
-      return deserializeBox(reader);
+      return onBox ? onBox(reader, depth + 1) : deserializeBox(reader);
     case descriptors.avlTree.code:
       return deserializeAvlTree(reader);
   }
@@ -277,3 +294,13 @@ export const dataSerializer = {
     return deserializeWithCache(type, reader, new WeakSet());
   }
 };
+
+/** Internal helper used by `readEvaluatedValue` to pass exact per-branch depth into nested `SBox` registers. */
+export function deserializeConstantData(
+  type: SType,
+  reader: SigmaByteReader,
+  depth: number,
+  onBox: (reader: SigmaByteReader, boxDepth: number) => Box<bigint>
+): unknown {
+  return deserializeWithCache(type, reader, new WeakSet(), depth, onBox);
+}

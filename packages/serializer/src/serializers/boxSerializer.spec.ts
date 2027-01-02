@@ -5,7 +5,13 @@ import { mockUTxO } from "packages/mock-chain/src";
 import { describe, expect, it, test } from "vitest";
 import { boxVectors, deserializationTestVectors } from "../_test-vectors/boxVectors";
 import { SigmaByteReader, SigmaByteWriter } from "../coders";
-import { computeBoxId, deserializeBox, estimateBoxSize, serializeBox } from "./boxSerializer";
+import {
+  computeBoxId,
+  deserializeBox,
+  deserializeEmbeddedBox,
+  estimateBoxSize,
+  serializeBox
+} from "./boxSerializer";
 
 describe("ErgoBox serialization", () => {
   it.each(boxVectors)("Should serialize [$json.boxId]", (tv) => {
@@ -280,6 +286,22 @@ describe("ErgoBox: Coll item-type parse-time rejection", () => {
     const corrupted = new Uint8Array(validBytes);
     corrupted[regCountIdx] = 7;
     expect(() => deserializeBox(corrupted)).toThrow("Box register count 7 exceeds maximum 6.");
+  });
+
+  it("Should deserialize embedded boxes directly and hash canonicalized registers into boxId", () => {
+    const tokenId = "011d3364de07e5a26f0c4eef0852cddb387039a921b7154ef3cab22c6eda887f";
+    const txId = "1d823ee9ea823cc80232a19181efad41d66849c33ed5d0d6c5750b8d60f1d664";
+    const embeddedWithTrueLeaf = "c0843d0008d301010001017f";
+    const box = deserializeEmbeddedBox(
+      new SigmaByteReader(embeddedWithTrueLeaf),
+      [tokenId],
+      txId,
+      0
+    );
+
+    expect(box.assets).toEqual([{ tokenId, amount: 1n }]);
+    expect(box.additionalRegisters).toEqual({ R4: "0101" });
+    expect(box.boxId).toBe(computeBoxId(box));
   });
 
   it("Should roundtrip box with SigmaProp register", () => {

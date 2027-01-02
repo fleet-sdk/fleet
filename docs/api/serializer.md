@@ -274,11 +274,11 @@ function computeBoxId(box: Box<Amount>): string
 function deserializeBox(input: ByteInput | SigmaByteReader): BoxCandidate<bigint> | Box<bigint>
 ```
 
-Computes `boxId` from the bytes read. Handles boxes with any ErgoTree, whether or not the tree declares its size.
+Computes `boxId` from the received bytes. Handles boxes with any ErgoTree, whether or not the tree declares its size. Additional registers accept supported constants and evaluated expressions such as `TrueLeaf`, `FalseLeaf`, `GroupGenerator`, concrete collections, and tuples. Returned register hex is canonicalized, while this box ID retains the received-byte hash.
 
 ### deserializeEmbeddedBox()
 
-Reads a box embedded in a transaction, where tokens are indices into the transaction's token list.
+Reads a box embedded in a transaction, where tokens are indices into the transaction's token list. Additional registers accept supported constants and evaluated expressions and are canonicalized before computing `boxId`.
 
 ```ts
 function deserializeEmbeddedBox(
@@ -310,7 +310,7 @@ function serializeTransaction(transaction: UnsignedTransaction | SignedTransacti
 
 ### deserializeTransaction()
 
-Reads a transaction, computing its ID and output box IDs.
+Reads a transaction and canonicalizes supported context-extension and output-register values before computing its ID. Each output box ID uses its canonicalized registers.
 
 ```ts
 function deserializeTransaction(input: ByteInput, options: { signed: true }): SignedTransaction

@@ -111,4 +111,14 @@ describe("Type deserialization", () => {
       "STypeVar"
     );
   });
+
+  it("enforces MaxTypeDepth = 8", () => {
+    const atLimit = `${"0c".repeat(8)}1a`;
+    expect(typeSerializer.deserialize(new SigmaByteReader(atLimit))).toBeInstanceOf(SCollType);
+
+    const overLimit = `${"0c".repeat(9)}1a`;
+    expect(() => typeSerializer.deserialize(new SigmaByteReader(overLimit))).toThrow(
+      /nested type depth exceeds maximum 8/
+    );
+  });
 });

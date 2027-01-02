@@ -9,7 +9,8 @@ import {
   SShort,
   SSigmaProp
 } from "./constructors";
-import { getPrimitiveType } from "./descriptors";
+import { descriptors, getPrimitiveType, isSameType } from "./descriptors";
+import { SCollType, SFuncType, SOptionType, STupleType, STypeVarType } from "./generics";
 
 describe("Primitive type object fetching", () => {
   it("Should return correct types", () => {
@@ -25,5 +26,39 @@ describe("Primitive type object fetching", () => {
 
   it("Should throw if type code is not a primitive", () => {
     expect(() => getPrimitiveType(0xff)).to.throw();
+  });
+});
+
+describe("isSameType", () => {
+  const { int, long } = descriptors;
+  const tv = (name: string) => new STypeVarType(name);
+
+  it("compares primitives, type variables, collections, options, tuples, and functions structurally", () => {
+    expect(isSameType(int, int)).toBe(true);
+    expect(isSameType(int, long)).toBe(false);
+    expect(isSameType(int, tv("SInt"))).toBe(false);
+    expect(isSameType(tv("T"), tv("T"))).toBe(true);
+    expect(isSameType(tv("T"), tv("U"))).toBe(false);
+
+    expect(isSameType(new SCollType(int), new SCollType(int))).toBe(true);
+    expect(isSameType(new SCollType(int), new SCollType(long))).toBe(false);
+
+    expect(isSameType(new SOptionType(int), new SOptionType(int))).toBe(true);
+    expect(isSameType(new SOptionType(int), new SOptionType(tv("SInt")))).toBe(false);
+
+    expect(isSameType(new STupleType([int, long]), new STupleType([int, long]))).toBe(true);
+    expect(isSameType(new STupleType([int, long]), new STupleType([int]))).toBe(false);
+    expect(isSameType(new STupleType([int, long]), new STupleType([int, int]))).toBe(false);
+
+    expect(
+      isSameType(new SFuncType([int], tv("T"), [tv("T")]), new SFuncType([int], tv("T"), [tv("T")]))
+    ).toBe(true);
+    expect(isSameType(new SFuncType([int], int), new SFuncType([int, int], int))).toBe(false);
+    expect(isSameType(new SFuncType([int], int), new SFuncType([long], int))).toBe(false);
+    expect(isSameType(new SFuncType([int], int), new SFuncType([int], long))).toBe(false);
+    expect(isSameType(new SFuncType([int], int, [tv("T")]), new SFuncType([int], int))).toBe(false);
+    expect(
+      isSameType(new SFuncType([int], int, [tv("T")]), new SFuncType([int], int, [tv("U")]))
+    ).toBe(false);
   });
 });

@@ -7,10 +7,10 @@ import type {
   UnsignedTransaction
 } from "@fleet-sdk/common";
 import { blake2b256, hex } from "@fleet-sdk/crypto";
-import { SigmaByteReader, SigmaByteWriter } from "../coders";
-import { SConstant } from "../sigmaConstant";
+import { SigmaByteReader, SigmaByteWriter, estimateVLQSize } from "../coders";
 import type { ByteInput } from "../types/constructors";
-import { deserializeEmbeddedBox, serializeBox } from "./boxSerializer";
+import { finalizeEmbeddedBox, readEmbeddedBoxCandidate, serializeBox } from "./boxSerializer";
+import { readEvaluatedValue } from "./evaluatedValue";
 
 type Nullish<T> = T | null | undefined;
 type Input = UnsignedInput | SignedInput;
@@ -134,8 +134,30 @@ export function deserializeTransaction(
     return signed ? { boxId, spendingProof: { proofBytes, extension } } : { boxId, extension };
   });
 
-  // The id is computed over the unsigned transaction, i.e. with empty proofs
-  const unsignedBytes = new SigmaByteWriter(reader.bytes.length)
+  const middleStart = reader.cursor;
+  const dataInputs = reader.readArray((r) => ({ boxId: hex.encode(r.readBytes(32)) }));
+  const tokenIds = reader.readArray((r) => hex.encode(r.readBytes(32)));
+  const middleBytes = reader.bytes.subarray(middleStart, reader.cursor);
+  const rawOutputs = reader.readArray((r) => readEmbeddedBoxCandidate(r, tokenIds));
+  if (!reader.isEmpty) {
+    throw new Error("Unexpected trailing bytes after transaction.");
+  }
+
+  // The id is computed over the unsigned transaction (empty proofs) using canonicalized
+  // extension and output register bytes.
+  let unsignedSize =
+    estimateVLQSize(rawInputs.length) + middleBytes.length + estimateVLQSize(rawOutputs.length);
+  for (const rawInput of rawInputs) {
+    unsignedSize += 32 + 1 + 1;
+    for (const value of rawInput.extension.values()) {
+      unsignedSize += 1 + value.length / 2;
+    }
+  }
+  for (const out of rawOutputs) {
+    unsignedSize += out.canonicalEmbeddedBytes.length;
+  }
+
+  const unsignedBytes = new SigmaByteWriter(unsignedSize)
     .writeArray(rawInputs, (w, input) =>
       w
         .writeHex(input.boxId)
@@ -144,16 +166,12 @@ export function deserializeTransaction(
           w.write(key).writeHex(value)
         )
     )
-    .writeBytes(reader.bytes.subarray(reader.cursor))
+    .writeBytes(middleBytes)
+    .writeArray(rawOutputs, (w, out) => w.writeBytes(out.canonicalEmbeddedBytes))
     .toBytes();
   const id = hex.encode(blake2b256(unsignedBytes));
 
-  const dataInputs = reader.readArray((r) => ({ boxId: hex.encode(r.readBytes(32)) }));
-  const tokenIds = reader.readArray((r) => hex.encode(r.readBytes(32)));
-  const outputs = reader.readArray((r, i) => deserializeEmbeddedBox(r, tokenIds, id, i));
-  if (!reader.isEmpty) {
-    throw new Error("Unexpected trailing bytes after transaction.");
-  }
+  const outputs = rawOutputs.map((out, i) => finalizeEmbeddedBox(out, id, i));
 
   return {
     id,
@@ -182,7 +200,7 @@ function readRawInput(reader: SigmaByteReader): RawInput {
     if (key < 0) {
       throw new Error(`Negative id of context extension variable: ${key}.`);
     }
-    extension.set(key, SConstant.from(reader).toHex());
+    extension.set(key, readEvaluatedValue(reader).hex);
   }
 
   return { boxId, proofBytes, extension };
